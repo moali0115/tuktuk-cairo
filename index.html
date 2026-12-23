@@ -268,10 +268,14 @@ window.TUK = {};
      the whole street is upscaled, which is why the 3D looked soft and detail vanished */
   function sizeRenderer() {
     const w = window.innerWidth || 1280, h = window.innerHeight || 720;
-    const cap = 1.7e6;                                   /* keep phone fill-rate sane */
-    const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(cap / (w * h)));
-    renderer.setPixelRatio(Math.max(1, ratio));
+    /* phone budget: the target handset is a Poco X3 Pro class GPU (Adreno 618),
+       120 Hz but mid-range. 1.1 MP at 60 fps leaves room for the shadow pass. */
+    const phone = Math.min(w, h) < 700;
+    const cap = phone ? 1.1e6 : 2.4e6;
+    const ratio = Math.min(window.devicePixelRatio || 1, phone ? 2 : 2, Math.sqrt(cap / (w * h)));
+    renderer.setPixelRatio(Math.max(0.75, ratio));
     renderer.setSize(w, h);
+    T.isPhone = phone;
   }
   T.sizeRenderer = sizeRenderer;
   sizeRenderer();
@@ -336,7 +340,8 @@ window.TUK = {};
   const sun = new THREE.DirectionalLight(0xfff1d6, 2.15);
   sun.position.set(46, 62, -54);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  const PHONE = Math.min(window.innerWidth || 1280, window.innerHeight || 720) < 700;
+  sun.shadow.mapSize.set(PHONE ? 1024 : 2048, PHONE ? 1024 : 2048);
   const sc = sun.shadow.camera;
   sc.left = -42; sc.right = 42; sc.top = 42; sc.bottom = -42; sc.near = 1; sc.far = 190;
   sun.shadow.bias = -0.00035;
@@ -1557,7 +1562,7 @@ window.TUK = {};
 
   const CLOTH = [0xe8e2d4, 0x2f4f7a, 0x8d3b2f, 0x2f6b46, 0x33333a, 0xb98a3f, 0xd9d2c2, 0x6a4a7a, 0x1f6f74];
   const SKIN = [0xd9a878, 0xc08a5e, 0xa8724a, 0xe0b48c];
-  const CARS = [0xf2efe6, 0xf2efe6, 0xe8e4d8, 0x2b2b31, 0x8f9299, 0xb23a2c, 0x2f5f8a, 0xd9c37a];
+  const CARS = [0xf2efe6, 0xf2efe6, 0xe8e4d8, 0x7d8894, 0x8f9299, 0xb23a2c, 0x2f5f8a, 0xd9c37a, 0x5a6f8a, 0xc9cfd6];
 
   const dummy = new THREE.Object3D();
 
@@ -1600,13 +1605,15 @@ window.TUK = {};
   const parkBody = new THREE.InstancedMesh(
     boxGeo, new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.35 }), PARK_N);
   const parkTop = new THREE.InstancedMesh(
-    boxGeo, new THREE.MeshStandardMaterial({ color: 0x2a2f36, roughness: 0.18, metalness: 0.55 }), PARK_N);
+    boxGeo, new THREE.MeshStandardMaterial({ color: 0x62717f, roughness: 0.12, metalness: 0.6 }), PARK_N);
   parkBody.castShadow = true; parkBody.receiveShadow = true; parkTop.castShadow = true;
   T.scene.add(parkBody); T.scene.add(parkTop);
 
   const WHEEL_GEO = new THREE.CylinderGeometry(0.34, 0.34, 0.22, 10);
   const parkWheel = new THREE.InstancedMesh(WHEEL_GEO, new THREE.MeshStandardMaterial({ color: 0x24242a, roughness: 0.9 }), PARK_N * 4);
   parkWheel.castShadow = false; T.scene.add(parkWheel);
+  const parkRoof = new THREE.InstancedMesh(boxGeo, new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.3 }), PARK_N);
+  parkRoof.castShadow = true; T.scene.add(parkRoof);
   const parkLoad = new THREE.InstancedMesh(boxGeo, new THREE.MeshStandardMaterial({ color: 0xb08a52, roughness: 0.85 }), PARK_N);
   parkLoad.castShadow = true; T.scene.add(parkLoad);
   let wi = 0;
@@ -1626,6 +1633,9 @@ window.TUK = {};
     parkBody.setColorAt(pi, cTmp);
     dummy.position.set(x, 1.16, z); dummy.scale.set(1.62, 0.5, 1.9);
     dummy.updateMatrix(); parkTop.setMatrixAt(pi, dummy.matrix);
+    dummy.position.set(x, 1.44, z); dummy.scale.set(1.56, 0.1, 1.72);
+    dummy.updateMatrix(); parkRoof.setMatrixAt(pi, dummy.matrix);
+    parkRoof.setColorAt(pi, cTmp);
     T.cols.push({ hx: 0.9, hy: 0.72, hz: 2.0, x: x, y: 0.72, z: z, ry: yaw });
     /* four wheels so the parked cars read as cars, not slabs */
     for (let q = 0; q < 4; q++) {
@@ -1644,6 +1654,7 @@ window.TUK = {};
     pi++;
   }
   if (parkBody.instanceColor) parkBody.instanceColor.needsUpdate = true;
+  if (parkRoof.instanceColor) parkRoof.instanceColor.needsUpdate = true;
   T.scene.add(parkTop);
   /* hide the unused load slots */
   const zeroM = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -1655,12 +1666,15 @@ window.TUK = {};
   const trafBody = new THREE.InstancedMesh(
     boxGeo, new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.4 }), TRAF_N);
   const trafTop = new THREE.InstancedMesh(
-    boxGeo, new THREE.MeshStandardMaterial({ color: 0x22262c, roughness: 0.16, metalness: 0.6 }), TRAF_N);
+    boxGeo, new THREE.MeshStandardMaterial({ color: 0x5d6c7a, roughness: 0.12, metalness: 0.6 }), TRAF_N);
   trafBody.castShadow = true; trafTop.castShadow = true;
   trafBody.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   trafTop.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   T.scene.add(trafBody); T.scene.add(trafTop);
 
+  const trafRoof = new THREE.InstancedMesh(boxGeo, new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.3 }), TRAF_N);
+  trafRoof.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  trafRoof.castShadow = true; T.scene.add(trafRoof);
   const trafWheel = new THREE.InstancedMesh(WHEEL_GEO, new THREE.MeshStandardMaterial({ color: 0x24242a, roughness: 0.9 }), TRAF_N * 4);
   trafWheel.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   T.scene.add(trafWheel);
@@ -1673,6 +1687,7 @@ window.TUK = {};
     });
     cTmp.setHex(CARS[Math.floor(rnd() * CARS.length)]);
     trafBody.setColorAt(i, cTmp);
+    trafRoof.setColorAt(i, cTmp);
   }
   if (trafBody.instanceColor) trafBody.instanceColor.needsUpdate = true;
 
@@ -1720,6 +1735,8 @@ window.TUK = {};
       dummy.updateMatrix(); trafBody.setMatrixAt(i, dummy.matrix);
       dummy.position.set(x, 1.16, z); dummy.scale.set(1.62, 0.5, 1.9);
       dummy.updateMatrix(); trafTop.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(x, 1.44, z); dummy.scale.set(1.56, 0.1, 1.72);
+      dummy.updateMatrix(); trafRoof.setMatrixAt(i, dummy.matrix);
       for (let q = 0; q < 4; q++) {
         const sx = q < 2 ? -0.86 : 0.86, sz = q % 2 ? -1.28 : 1.28;
         dummy.position.set(x + Math.cos(yaw) * sx + Math.sin(yaw) * sz, 0.34, z - Math.sin(yaw) * sx + Math.cos(yaw) * sz);
@@ -1728,6 +1745,7 @@ window.TUK = {};
       }
     }
     trafWheel.instanceMatrix.needsUpdate = true;
+    trafRoof.instanceMatrix.needsUpdate = true;
     trafBody.instanceMatrix.needsUpdate = true;
     trafTop.instanceMatrix.needsUpdate = true;
   };
