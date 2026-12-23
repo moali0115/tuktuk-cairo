@@ -35,7 +35,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#12100e;font-family:'T
 #pPos{right:calc(14px + env(safe-area-inset-right))}
 #pLap{left:calc(14px + env(safe-area-inset-left))}
 #dial{
-  position:absolute;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));
+  position:absolute;left:33%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));
   width:calc(var(--u) * 17);height:calc(var(--u) * 17);border-radius:50%;background:radial-gradient(circle at 50% 38%,#fffdf5,#f6ecd4);
   border:calc(var(--u) * .6) solid #1e140a;display:flex;flex-direction:column;align-items:center;justify-content:center;
   box-shadow:0 calc(var(--u) * 1) 0 rgba(0,0,0,.32), inset 0 calc(var(--u) * .5) 0 rgba(255,255,255,.8)
@@ -1326,14 +1326,14 @@ window.TUK = {};
     const fwd = V(0, 0, -1).applyQuaternion(quat);
     fwd.y = 0; if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1); fwd.normalize();
     const spd = Math.abs(player.speed);
-    const dist = 7.9 + Math.min(spd, 20) * 0.12;
-    const height = 4.35 + Math.min(spd, 20) * 0.045;
+    const dist = 9.5 + Math.min(spd, 20) * 0.15;
+    const height = 5.45 + Math.min(spd, 20) * 0.05;
     const desired = V(tr.x - fwd.x * dist, tr.y + height, tr.z - fwd.z * dist);
     const lag = 5.2;
     camPos.x = T.damp(camPos.x, desired.x, lag, dt);
     camPos.y = T.damp(camPos.y, desired.y, lag * 0.8, dt);
     camPos.z = T.damp(camPos.z, desired.z, lag, dt);
-    const lookTarget = V(tr.x + fwd.x * 7.6, tr.y + 1.9, tr.z + fwd.z * 7.6);
+    const lookTarget = V(tr.x + fwd.x * 10.0, tr.y + 2.3, tr.z + fwd.z * 10.0);
     camLook.x = T.damp(camLook.x, lookTarget.x, 7.5, dt);
     camLook.y = T.damp(camLook.y, lookTarget.y, 5.0, dt);
     camLook.z = T.damp(camLook.z, lookTarget.z, 7.5, dt);
