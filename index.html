@@ -264,7 +264,17 @@ window.TUK = {};
   /* ---------- renderer / scene / camera ---------- */
   const canvas = document.getElementById("c");
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  /* the canvas was never sized: without this it renders at the default 300x150 and
+     the whole street is upscaled, which is why the 3D looked soft and detail vanished */
+  function sizeRenderer() {
+    const w = window.innerWidth || 1280, h = window.innerHeight || 720;
+    const cap = 1.7e6;                                   /* keep phone fill-rate sane */
+    const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(cap / (w * h)));
+    renderer.setPixelRatio(Math.max(1, ratio));
+    renderer.setSize(w, h);
+  }
+  T.sizeRenderer = sizeRenderer;
+  sizeRenderer();
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   if ("outputColorSpace" in renderer) renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -424,10 +434,12 @@ window.TUK = {};
     if (style % 4 === 3) { x.fillStyle = 'rgba(255,255,255,0.10)'; for (let f = 0; f < 3; f++) x.fillRect(0, 20 + f * 140, 256, 26); }
     // windows: 3 cols x 4 rows
     const CW = 256 / COLS, RH = 400 / ROWS;
+    const wins = [];
     for (let row = 0; row < ROWS; row++) {
       for (let col = 0; col < COLS; col++) {
         const ww = CW * 0.66, wh = RH * 0.60;
         const wx = CW * col + (CW - ww) / 2, wy = 26 + RH * row + (RH - wh) * 0.4;
+        wins.push([wx, wy, ww, wh]);
         x.fillStyle = "rgba(90,78,62,0.35)"; x.fillRect(wx - 4, wy - 4, ww + 8, wh + 8);
         const lit = r();
         x.fillStyle = lit > 0.78 ? "#ffd88a" : lit > 0.5 ? "#5d7f92" : "#33424e";
@@ -460,6 +472,35 @@ window.TUK = {};
         }
       }
     }
+    // extra per-style character so no two facades read the same
+    if (style >= 4) {
+      const ex = style % 4;
+      if (ex === 0) {                       /* arched heads */
+        wins.forEach((w2) => {
+          x.fillStyle = "rgba(126,104,76,0.40)";
+          x.beginPath(); x.arc(w2[0] + w2[2] / 2, w2[1], w2[2] / 2 + 4, Math.PI, 0); x.fill();
+        });
+      } else if (ex === 1) {                /* painted floor bands */
+        x.fillStyle = "rgba(198,96,64,0.18)";
+        for (let f = 0; f < 5; f++) x.fillRect(0, 18 + f * 88, 256, 13);
+        x.fillStyle = "rgba(60,50,40,0.10)";
+        for (let f = 0; f < 5; f++) x.fillRect(0, 31 + f * 88, 256, 3);
+      } else if (ex === 2) {                /* balcony rails under every window */
+        wins.forEach((w2) => {
+          x.fillStyle = "rgba(80,66,50,0.42)"; x.fillRect(w2[0] - 9, w2[1] + w2[3] + 5, w2[2] + 18, 3);
+          x.fillRect(w2[0] - 9, w2[1] + w2[3] + 16, w2[2] + 18, 3);
+          for (let k = 0; k < 7; k++) x.fillRect(w2[0] - 9 + k * (w2[2] + 18) / 6, w2[1] + w2[3] + 5, 2, 13);
+        });
+      } else {                              /* window grilles + tiled sill line */
+        wins.forEach((w2) => {
+          x.strokeStyle = "rgba(64,58,50,0.42)"; x.lineWidth = 2;
+          for (let k = 1; k < 4; k++) {
+            x.beginPath(); x.moveTo(w2[0] + k * w2[2] / 4, w2[1]); x.lineTo(w2[0] + k * w2[2] / 4, w2[1] + w2[3]); x.stroke();
+          }
+          x.fillStyle = "rgba(255,255,255,0.16)"; x.fillRect(w2[0] - 4, w2[1] + w2[3] + 2, w2[2] + 8, 4);
+        });
+      }
+    }
     // ground floor: shop
     const gy = 420;
     x.fillStyle = "rgba(0,0,0,0.18)"; x.fillRect(0, gy - 10, 256, 10);
@@ -471,12 +512,9 @@ window.TUK = {};
       x.fillStyle = shop; x.fillRect(10, gy - 4, 236, 30);
       x.fillStyle = "rgba(255,255,255,0.85)";
       for (let k = 0; k < 5; k++) x.fillRect(34 + k * 42, gy + 6, 20, 10);
-      // awning stripes
-      const aw = ["#d8402f", "#f6c63c", "#3f74c9", "#3f9e52"][Math.floor(r() * 4)];
-      for (let k = 0; k < 16; k++) {
-        x.fillStyle = k % 2 ? "#fff8e6" : aw;
-        x.fillRect(8 + k * 15, gy - 34, 15, 30);
-      }
+      // plain shopfront head: the real 3D awning goes here in the detail pass
+      x.fillStyle = "rgba(58,48,38,0.30)"; x.fillRect(8, gy - 26, 240, 22);
+      x.fillStyle = "rgba(255,255,255,0.14)"; x.fillRect(8, gy - 26, 240, 5);
       x.fillStyle = "rgba(0,0,0,0.22)"; x.fillRect(8, gy - 4, 240, 6);
     } else {
       x.fillStyle = "rgba(70,58,44,0.9)"; x.fillRect(60, gy + 20, 136, 72);
@@ -492,7 +530,11 @@ window.TUK = {};
     facadeTex("#e8d3a8", 55, SHOPC[4], 0), facadeTex("#dfb9a2", 66, SHOPC[0], 1),
     facadeTex("#e3d7c0", 77, SHOPC[1], 2), facadeTex("#f2d7b6", 88, SHOPC[3], 3),
     facadeTex("#cbb99a", 99, SHOPC[2], 0), facadeTex("#efe0c8", 111, SHOPC[4], 1),
-    facadeTex("#e6c3a2", 122, SHOPC[3], 2), facadeTex("#d5cdb4", 133, SHOPC[0], 3)
+    facadeTex("#e6c3a2", 122, SHOPC[3], 2), facadeTex("#d5cdb4", 133, SHOPC[0], 3),
+    facadeTex("#e9cba6", 201, SHOPC[0], 4), facadeTex("#dcc9a8", 202, SHOPC[2], 5),
+    facadeTex("#e4c3a4", 203, SHOPC[1], 6), facadeTex("#d2d8c8", 204, SHOPC[3], 7),
+    facadeTex("#f0dcbe", 205, SHOPC[4], 5), facadeTex("#cbb79a", 206, SHOPC[0], 4),
+    facadeTex("#dfcdb0", 207, SHOPC[2], 6), facadeTex("#e8d0ae", 208, SHOPC[3], 7)
   ];
   T.stream = [];
   T.updateWorld = function (dt, cam) {
@@ -717,6 +759,8 @@ window.TUK = {};
 
   const BUILD_STEP = 0.031;
   T.kitSlots = [];
+  T.buildings = [];   /* records for the detail pass: shopfronts, grime, signs */
+  T.balconies = [];
   let bslot = 0;
   for (let side = -1; side <= 1; side += 2) {
     for (let t = 0; t < 1; t += BUILD_STEP * (0.85 + rnd() * 0.4)) {
@@ -752,11 +796,15 @@ window.TUK = {};
       T.stream.push({ o: par, r: 95 });
       // street-facing details
       const face = new THREE.Vector3(-a.n.x * side, 0, -a.n.z * side);
+      T.buildings.push({ cx, cz, w, h, d, ang: a.ang, side, fx: face.x, fz: face.z });
 
       for (let k = 0; k < 3; k++) {
         const fy = 3.2 + k * 3.1 + rnd() * 0.5;
         if (fy > h - 1.5) break;
-        if (rnd() > 0.45) detail.balc.push({ x: cx + face.x * (w / 2 + 0.4), y: fy, z: cz + face.z * (w / 2 + 0.4), ry: a.ang, w: 2.2 + rnd() * 1.4 });
+        if (rnd() > 0.45) {
+          const bl = { x: cx + face.x * (w / 2 + 0.4), y: fy, z: cz + face.z * (w / 2 + 0.4), ry: a.ang, w: 2.2 + rnd() * 1.4, fx: face.x, fz: face.z };
+          detail.balc.push(bl); T.balconies.push(bl);
+        }
         if (rnd() > 0.5) detail.ac.push({ x: cx + face.x * (w / 2 + 0.22), y: fy + 1.4, z: cz + face.z * (w / 2 + 0.22), ry: a.ang });
       }
       if (rnd() > 0.4) detail.tank.push({ x: cx + (rnd() - 0.5) * w * 0.5, y: h + 1.2, z: cz + (rnd() - 0.5) * d * 0.5, ry: a.ang });
@@ -1556,6 +1604,14 @@ window.TUK = {};
   parkBody.castShadow = true; parkBody.receiveShadow = true; parkTop.castShadow = true;
   T.scene.add(parkBody); T.scene.add(parkTop);
 
+  const WHEEL_GEO = new THREE.CylinderGeometry(0.34, 0.34, 0.22, 10);
+  const parkWheel = new THREE.InstancedMesh(WHEEL_GEO, new THREE.MeshStandardMaterial({ color: 0x24242a, roughness: 0.9 }), PARK_N * 4);
+  parkWheel.castShadow = false; T.scene.add(parkWheel);
+  const parkLoad = new THREE.InstancedMesh(boxGeo, new THREE.MeshStandardMaterial({ color: 0xb08a52, roughness: 0.85 }), PARK_N);
+  parkLoad.castShadow = true; T.scene.add(parkLoad);
+  let wi = 0;
+  let li = 0;
+  const loadOn = [];
   let pi = 0;
   for (let k = 0; k < PARK_N; k++) {
     const t = (k / PARK_N) * 0.98 + rnd() * 0.006;
@@ -1571,10 +1627,28 @@ window.TUK = {};
     dummy.position.set(x, 1.16, z); dummy.scale.set(1.62, 0.5, 1.9);
     dummy.updateMatrix(); parkTop.setMatrixAt(pi, dummy.matrix);
     T.cols.push({ hx: 0.9, hy: 0.72, hz: 2.0, x: x, y: 0.72, z: z, ry: yaw });
+    /* four wheels so the parked cars read as cars, not slabs */
+    for (let q = 0; q < 4; q++) {
+      const sx = q < 2 ? -0.86 : 0.86, sz = q % 2 ? -1.28 : 1.28;
+      dummy.position.set(x + Math.cos(yaw) * sx + Math.sin(yaw) * sz, 0.34, z - Math.sin(yaw) * sx + Math.cos(yaw) * sz);
+      dummy.rotation.set(0, yaw, Math.PI / 2); dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix(); parkWheel.setMatrixAt(wi++, dummy.matrix);
+    }
+    /* some cars carry a load on the roof */
+    if (rnd() < 0.3) {
+      dummy.position.set(x, 1.56, z); dummy.rotation.set(0, yaw, 0); dummy.scale.set(1.5, 0.34, 1.7);
+      dummy.updateMatrix(); parkLoad.setMatrixAt(li, dummy.matrix);
+      loadOn.push(li);
+    }
+    li++;
     pi++;
   }
   if (parkBody.instanceColor) parkBody.instanceColor.needsUpdate = true;
   T.scene.add(parkTop);
+  /* hide the unused load slots */
+  const zeroM = new THREE.Matrix4().makeScale(0, 0, 0);
+  for (let k = 0; k < PARK_N; k++) if (loadOn.indexOf(k) < 0) parkLoad.setMatrixAt(k, zeroM);
+  parkLoad.count = PARK_N;
 
   /* ---------------- moving traffic ---------------- */
   const TRAF_N = 12;
@@ -1587,6 +1661,9 @@ window.TUK = {};
   trafTop.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   T.scene.add(trafBody); T.scene.add(trafTop);
 
+  const trafWheel = new THREE.InstancedMesh(WHEEL_GEO, new THREE.MeshStandardMaterial({ color: 0x24242a, roughness: 0.9 }), TRAF_N * 4);
+  trafWheel.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  T.scene.add(trafWheel);
   const traffic = [];
   for (let i = 0; i < TRAF_N; i++) {
     const lane = i % 2 ? 1 : -1;
@@ -1643,10 +1720,729 @@ window.TUK = {};
       dummy.updateMatrix(); trafBody.setMatrixAt(i, dummy.matrix);
       dummy.position.set(x, 1.16, z); dummy.scale.set(1.62, 0.5, 1.9);
       dummy.updateMatrix(); trafTop.setMatrixAt(i, dummy.matrix);
+      for (let q = 0; q < 4; q++) {
+        const sx = q < 2 ? -0.86 : 0.86, sz = q % 2 ? -1.28 : 1.28;
+        dummy.position.set(x + Math.cos(yaw) * sx + Math.sin(yaw) * sz, 0.34, z - Math.sin(yaw) * sx + Math.cos(yaw) * sz);
+        dummy.rotation.set(0, yaw, Math.PI / 2); dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix(); trafWheel.setMatrixAt(i * 4 + q, dummy.matrix);
+      }
     }
+    trafWheel.instanceMatrix.needsUpdate = true;
     trafBody.instanceMatrix.needsUpdate = true;
     trafTop.instanceMatrix.needsUpdate = true;
   };
+})();
+
+/* g-detail.js — شارع القاهرة على مستوى العين: واجهات محلات، أكشاك، غسيل،
+   أطباق دش، بقع ودهان قديم، فوضى الشارع، كابلات، ناس واقفة وقاعدة.
+   كل حاجة InstancedMesh عشان الرسم يفضل خفيف، وكل الألوان من نفس بالِت الكرتون. */
+(function () {
+  const T = window.TUK;
+  if (!T || !T.alongTrack || !T.world3) return;
+  const CFG = T.CFG, HALF = CFG.roadHalf, WALK = CFG.walkW, CURB = CFG.curbH + 0.01;
+  const rnd = T.rnd;
+  const W = T.world3;
+  const BOX = new THREE.BoxGeometry(1, 1, 1);
+  const CYL = new THREE.CylinderGeometry(0.5, 0.5, 1, 10);
+  const SPH = new THREE.SphereGeometry(0.5, 10, 8);
+  const PLN = new THREE.PlaneGeometry(1, 1);
+  const dummy = new THREE.Object3D();
+  const cTmp = new THREE.Color();
+  const stats = {};
+  T.detailStats = stats;
+
+  const P = {
+    plaster: 0xe6d8bf, concrete: 0xd6cab4, grime: 0x9c8f7a, wood: 0xa9683f, wood2: 0x8a5530,
+    metal: 0x9aa0a8, dark: 0x3a3d44, rust: 0xa85a34, red: 0xd8402f, yellow: 0xf0b81e,
+    blue: 0x2f6ea8, green: 0x2f8a52, cream: 0xf3e7cf, orange: 0xe8791f, teal: 0x1f8f8a,
+    purple: 0x7a4a9c, white: 0xf6f1e6, tyre: 0x2b2b31, water: 0x9dbfd2, sand: 0xd8c9a8
+  };
+  const CLOTH = [0xe8e2d4, 0x2f4f7a, 0x8d3b2f, 0x2f6b46, 0x33333a, 0xb98a3f, 0xd9d2c2, 0x6a4a7a, 0x1f6f74, 0xc4553c];
+  const SKIN = [0xd9a878, 0xc08a5e, 0xa8724a, 0xe0b48c];
+  const mat = (c, r, m) => new THREE.MeshStandardMaterial({ color: c, roughness: r === undefined ? 0.85 : r, metalness: m || 0 });
+
+  function IM(geo, material, list, fn, cast) {
+    if (!list || !list.length) return null;
+    const im = new THREE.InstancedMesh(geo, material, list.length);
+    im.frustumCulled = false;
+    list.forEach((it, i) => { fn(it, i); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); });
+    im.receiveShadow = true;            /* flat details must receive shadow or they glow inside shaded streets */
+    if (cast) im.castShadow = true;
+    W.add(im);
+    return im;
+  }
+  function tint(im, list, pick) {
+    if (!im) return;
+    list.forEach((it, i) => { cTmp.setHex(pick(it, i)); im.setColorAt(i, cTmp); });
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
+  }
+  function cvs(w, h) {
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    return [c, c.getContext("2d")];
+  }
+  function tex(c, rx, ry) {
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(rx || 1, ry || 1);
+    t.anisotropy = 4;
+    if ("colorSpace" in t) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+  const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
+  const onPave = (t, off, side) => {
+    const a = T.alongTrack(t);
+    return { a, x: a.p.x + a.n.x * off * side, z: a.p.z + a.n.z * off * side };
+  };
+
+  /* =======================================================================
+     1) واجهات: بقع دهان، دهان متقشر، وسخ عند الأرض، غسيل وأطباق على البلكونات
+     ======================================================================= */
+  const buildings = T.buildings || [];
+  const balconies = T.balconies || [];
+
+  /* blotchy stain / patchy paint textures (alpha) */
+  function stainTex(seed, light) {
+    const [c, x] = cvs(128, 128);
+    const r = T.mulberry(seed);
+    x.clearRect(0, 0, 128, 128);
+    for (let i = 0; i < 26; i++) {
+      const cx = 20 + r() * 88, cy = 20 + r() * 88, rr = 6 + r() * 26;
+      const g = x.createRadialGradient(cx, cy, 0, cx, cy, rr);
+      const a = 0.10 + r() * 0.16;
+      g.addColorStop(0, light ? "rgba(255,248,232," + a + ")" : "rgba(96,84,66," + a + ")");
+      g.addColorStop(1, "rgba(96,84,66,0)");
+      x.fillStyle = g; x.beginPath(); x.arc(cx, cy, rr, 0, 6.3); x.fill();
+    }
+    for (let i = 0; i < 5; i++) {   /* drips */
+      const dx = 12 + r() * 104, dy = 20 + r() * 60, dh = 18 + r() * 46;
+      x.fillStyle = "rgba(92,80,62," + (0.06 + r() * 0.07) + ")";
+      x.fillRect(dx, dy, 2 + r() * 4, dh);
+    }
+    return tex(c, 1, 1);
+  }
+  const stainMats = [stainTex(11, false), stainTex(29, false), stainTex(47, true)].map((t) => new THREE.MeshStandardMaterial({
+    map: t, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2
+  }));
+  const stainSets = [[], [], []];
+  const grime = [], bulk = [], roofPipes = [], laundryWire = [], cloth = [], bdish = [], acDrip = [];
+
+  buildings.forEach((b) => {
+    const tx = Math.sin(b.ang), tz = Math.cos(b.ang);           /* along the facade */
+    const faceYaw = Math.atan2(b.fx, b.fz);
+    /* patchy paint + stains, 1-3 patches on the street facade */
+    const nStain = 1 + Math.floor(rnd() * 3);
+    for (let i = 0; i < nStain; i++) {
+      const s = (rnd() - 0.5) * (b.d * 0.7);
+      const y = 2.6 + rnd() * Math.max(2, b.h - 4);
+      stainSets[Math.floor(rnd() * 3)].push({
+        x: b.cx + tx * s + b.fx * (b.w / 2 + 0.05),
+        y, z: b.cz + tz * s + b.fz * (b.w / 2 + 0.05),
+        yaw: faceYaw, w: 1.6 + rnd() * 2.8, h: 1.8 + rnd() * 3.4
+      });
+    }
+    /* grime band where the wall meets the pavement */
+    grime.push({ x: b.cx + b.fx * (b.w / 2 + 0.04), y: 0.55, z: b.cz + b.fz * (b.w / 2 + 0.04), yaw: faceYaw, w: b.d * 0.96, h: 1.1 });
+    /* rooftop stair bulkhead + a pipe or two */
+    if (rnd() < 0.75) {
+      bulk.push({
+        x: b.cx + (rnd() - 0.5) * b.w * 0.4, y: b.h + 1.5, z: b.cz + (rnd() - 0.5) * b.d * 0.4,
+        yaw: b.ang, w: 1.8 + rnd() * 1.6, h: 2.4 + rnd() * 1.0, d: 1.8 + rnd() * 1.4
+      });
+    }
+    if (rnd() < 0.5) {
+      roofPipes.push({ x: b.cx + (rnd() - 0.5) * b.w * 0.5, y: b.h + 1.1, z: b.cz + (rnd() - 0.5) * b.d * 0.5, h: 2.2 + rnd() * 1.6 });
+    }
+    /* AC condensate streaks under a couple of units */
+    if (rnd() < 0.4) {
+      const s = (rnd() - 0.5) * b.d * 0.6;
+      acDrip.push({ x: b.cx + tx * s + b.fx * (b.w / 2 + 0.06), y: 2.2 + rnd() * 2, z: b.cz + tz * s + b.fz * (b.w / 2 + 0.06), yaw: faceYaw, w: 0.35, h: 1.6 + rnd() * 2.2 });
+    }
+  });
+
+  stainSets.forEach((list, i) => {
+    IM(PLN, stainMats[i], list, (it) => {
+      dummy.position.set(it.x, it.y, it.z);
+      dummy.rotation.set(0, it.yaw, 0);
+      dummy.scale.set(it.w, it.h, 1);
+    }, false);
+  });
+  stats.stains = stainSets.reduce((n, l) => n + l.length, 0);
+
+  IM(BOX, mat(P.grime, 0.98), grime, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, it.yaw, 0);
+    dummy.scale.set(it.w, it.h, 0.1);
+  }, false);
+  IM(BOX, mat(P.plaster, 0.9), bulk, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, it.yaw, 0);
+    dummy.scale.set(it.w, it.h, it.d);
+  }, true);
+  IM(CYL, mat(P.metal, 0.6, 0.3), roofPipes, (it) => {
+    dummy.position.set(it.x, it.y + it.h / 2 - 0.6, it.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(0.24, it.h, 0.24);
+  }, false);
+  IM(PLN, new THREE.MeshStandardMaterial({ map: stainMats[0].map, transparent: true, opacity: 0.75, depthWrite: false, roughness: 1 }), acDrip, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, it.yaw, 0);
+    dummy.scale.set(it.w, it.h, 1);
+  }, false);
+
+  /* laundry lines + cloth on the balconies, satellite dishes on the rails */
+  const CLOTHC = [0xdfe6ee, 0x9fb4c9, 0xe8dcc8, 0xc3d3e0, 0xd8584a, 0xe8c95a, 0xb8d0a0, 0xcfd8e2, 0xe2b8a8];
+  const CLOTHIDX = [];
+  balconies.forEach((bl) => {
+    const tx = Math.sin(bl.ry), tz = Math.cos(bl.ry);
+    const halfW = bl.w * 0.42;
+    if (rnd() < 0.62) {
+      const y = bl.y + 0.18;
+      const ax = bl.x + bl.fx * 0.34, az = bl.z + bl.fz * 0.34;
+      laundryWire.push(ax - tx * halfW, y, az - tz * halfW, ax + tx * halfW, y, az + tz * halfW);
+      const n = 3 + Math.floor(rnd() * 4);
+      for (let k = 0; k < n; k++) {
+        const f = (k + 0.5) / n;
+        const s = (f - 0.5) * 2 * halfW;
+        cloth.push({
+          x: ax + tx * s, y: y - 0.34, z: az + tz * s,
+          yaw: Math.atan2(bl.fx, bl.fz), roll: (rnd() - 0.5) * 0.12, w: 0.24 + rnd() * 0.2, h: 0.42 + rnd() * 0.26,
+          c: CLOTHC[Math.floor(rnd() * CLOTHC.length)]
+        });
+      }
+    }
+    if (rnd() < 0.34) {
+      bdish.push({ x: bl.x + bl.fx * 0.3 + tx * (rnd() - 0.5) * bl.w * 0.6, y: bl.y + 0.55, z: bl.z + bl.fz * 0.3 + tz * (rnd() - 0.5) * bl.w * 0.6, ry: rnd() * 6.28 });
+    }
+  });
+  if (laundryWire.length) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(laundryWire, 3));
+    W.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x4a4238, transparent: true, opacity: 0.75 })));
+  }
+  const clothIM = IM(PLN, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, side: THREE.DoubleSide }), cloth, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, it.yaw, it.roll || 0);
+    dummy.scale.set(it.w, it.h, 1);
+  }, false);
+  tint(clothIM, cloth, (it) => it.c);
+  const dishIM = IM(new THREE.SphereGeometry(0.42, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.42),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, metalness: 0.1, side: THREE.DoubleSide }), bdish, (it) => {
+      dummy.position.set(it.x, it.y, it.z);
+      dummy.rotation.set(-0.9, it.ry, 0);
+      dummy.scale.set(1, 1, 1);
+    }, false);
+  tint(dishIM, bdish, () => pick([0xe8e4da, 0xdcd6c8, 0xcfd6dc]));
+  stats.laundry = cloth.length;
+
+  /* =======================================================================
+     2) المحلات على الأرض: مظلات، لوحات أسماء بالعربي، صناديق، عربيات، كراسي وطربيزات
+     ======================================================================= */
+  /* --- Arabic shop signs, drawn here, re-rendered once the font lands --- */
+  const signJobs = [];
+  function signTex(word, bg, fg) {
+    const [c, x] = cvs(512, 128);
+    const draw = () => {
+      x.clearRect(0, 0, 512, 128);
+      x.fillStyle = bg; x.fillRect(4, 4, 504, 120);
+      x.strokeStyle = "rgba(38,26,14,0.9)"; x.lineWidth = 10; x.strokeRect(9, 9, 494, 110);
+      x.fillStyle = "rgba(255,255,255,0.22)"; x.fillRect(14, 14, 484, 16);
+      x.fillStyle = fg;
+      x.textAlign = "center"; x.textBaseline = "middle";
+      x.direction = "rtl";
+      x.font = "700 82px TukDisplay, system-ui, sans-serif";
+      x.fillText(word, 256, 68);
+    };
+    draw();
+    const t = tex(c, 1, 1);
+    signJobs.push([draw, t]);
+    return t;
+  }
+  const SIGNS = [
+    signTex("كشري", "#d8402f", "#fff6e2"), signTex("عصير", "#2f8a52", "#fff6e2"),
+    signTex("فول وطعمية", "#f0b81e", "#3a2410"), signTex("بقالة", "#2f6ea8", "#fff6e2"),
+    signTex("حلاق", "#7a4a9c", "#fff6e2"), signTex("فرن", "#e8791f", "#fff6e2"),
+    signTex("صيدلية", "#1f8f8a", "#fff6e2"), signTex("خضار", "#2f8a52", "#fff6e2")
+  ];
+  if (document.fonts && document.fonts.ready) {
+    const refresh = () => signJobs.forEach(([d, t]) => { d(); t.needsUpdate = true; });
+    document.fonts.ready.then(refresh);
+    if (document.fonts.load) document.fonts.load("700 82px TukDisplay").then(refresh).catch(() => {});
+  }
+
+  /* striped awning texture (white / dark, tinted per instance) */
+  const awnTex = (function () {
+    const [c, x] = cvs(128, 64);
+    x.fillStyle = "#f7efdc"; x.fillRect(0, 0, 128, 64);
+    x.fillStyle = "#5d5348";
+    for (let i = 0; i < 8; i++) x.fillRect(i * 16, 0, 8, 64);
+    x.fillStyle = "rgba(0,0,0,0.14)"; x.fillRect(0, 56, 128, 8);
+    return tex(c, 2, 1);
+  })();
+
+  const shopSigns = SIGNS.map(() => []);
+  const awnings = [], valance = [];
+  const crates = [], cratesTop = [], fruit = [], tables = [], tableLegs = [], chairs = [], chairLegs = [], bags = [], bulbs = [], bulbWire = [];
+  const AWNCOL = [P.red, P.green, P.blue, P.orange, P.teal, P.yellow, P.purple];
+  const FRUITC = [0xf07a1e, 0xe8c53c, 0xc8392b, 0x6fae4a, 0xd8a03a];
+
+  const shopSlots = [];
+  buildings.forEach((b) => {
+    const tx = Math.sin(b.ang), tz = Math.cos(b.ang);
+    const faceYaw = Math.atan2(b.fx, b.fz);
+    const n = b.d > 10 ? 2 : 1;
+    for (let i = 0; i < n; i++) {
+      if (rnd() < 0.22) continue;                    /* some walls stay blank */
+      const s = n === 1 ? (rnd() - 0.5) * b.d * 0.3 : (i - 0.5) * b.d * 0.46;
+      const fx = b.cx + tx * s + b.fx * (b.w / 2 + 0.09);
+      const fz = b.cz + tz * s + b.fz * (b.w / 2 + 0.09);
+      const si = Math.floor(rnd() * SIGNS.length);
+      shopSigns[si].push({ x: fx, y: 3.55, z: fz, yaw: faceYaw, w: 2.8 + rnd() * 0.9, h: 0.8 });
+      const aw = 2.9 + rnd() * 0.9;
+      const depth = 1.15 + rnd() * 0.3;
+      const tilt = 0.15 + rnd() * 0.05;
+      awnings.push({
+        x: fx + b.fx * depth * 0.5, y: 3.02 - depth * 0.5 * Math.sin(tilt), z: fz + b.fz * depth * 0.5,
+        yaw: faceYaw, tilt, w: aw, d: depth, c: pick(AWNCOL)
+      });
+      valance.push({
+        x: fx + b.fx * depth, y: 3.02 - depth * Math.sin(tilt) - 0.15, z: fz + b.fz * depth,
+        yaw: faceYaw, w: aw, c: awnings[awnings.length - 1].c
+      });
+      shopSlots.push({ x: fx, z: fz, fx: b.fx, fz: b.fz, yaw: faceYaw, tx, tz, side: b.side });
+    }
+  });
+  SIGNS.forEach((t, i) => {
+    IM(PLN, new THREE.MeshStandardMaterial({ map: t, roughness: 0.85 }), shopSigns[i], (it) => {
+      dummy.position.set(it.x, it.y, it.z);
+      dummy.rotation.set(0, it.yaw, 0);
+      dummy.scale.set(it.w, it.h, 1);
+    }, false);
+  });
+  dummy.rotation.order = "YXZ";
+  const awnIM = IM(BOX, new THREE.MeshStandardMaterial({ map: awnTex, color: 0xffffff, roughness: 0.9 }), awnings, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(it.tilt, it.yaw, 0);
+    dummy.scale.set(it.w, 0.1, it.d);
+  }, true);
+  tint(awnIM, awnings, (it) => it.c);
+  const valIM = IM(PLN, new THREE.MeshStandardMaterial({ map: awnTex, color: 0xffffff, roughness: 0.92, side: THREE.DoubleSide }), valance, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, it.yaw, 0);
+    dummy.scale.set(it.w, 0.3, 1);
+  }, false);
+  tint(valIM, valance, (it) => it.c);
+  dummy.rotation.order = "XYZ";
+  stats.signs = shopSigns.reduce((n, l) => n + l.length, 0);
+
+  /* crates, produce, café furniture in front of the shops */
+  shopSlots.forEach((sh, idx) => {
+    const out = (d) => ({ x: sh.x + sh.fx * d, z: sh.z + sh.fz * d });
+    /* stacked crates beside the door */
+    if (rnd() < 0.78) {
+      const n = 1 + Math.floor(rnd() * 3);
+      const p = out(0.55 + rnd() * 0.35);
+      for (let k = 0; k < n; k++) {
+        crates.push({ x: p.x + sh.tx * (rnd() - 0.5) * 0.3, y: CURB + 0.19 + k * 0.38, z: p.z + sh.tz * (rnd() - 0.5) * 0.3, yaw: sh.yaw + (rnd() - 0.5) * 0.2 });
+        if (k === n - 1) {
+          for (let f = 0; f < 7; f++) {
+            fruit.push({
+              x: p.x + sh.tx * (rnd() - 0.5) * 0.5, y: CURB + 0.42 + n * 0.38, z: p.z + sh.tz * (rnd() - 0.5) * 0.5,
+              c: pick(FRUITC), s: 0.15 + rnd() * 0.07
+            });
+          }
+        }
+      }
+    }
+    /* café: a table with plastic chairs */
+    if (rnd() < 0.52) {
+      const p = out(1.0 + rnd() * 0.5);
+      tables.push({ x: p.x, y: CURB + 0.7, z: p.z });
+      tableLegs.push({ x: p.x, y: CURB + 0.35, z: p.z });
+      const n = 2 + Math.floor(rnd() * 3);
+      for (let k = 0; k < n; k++) {
+        const ang = (k / n) * 6.283 + rnd() * 0.5;
+        const cx = p.x + Math.cos(ang) * 0.72, cz = p.z + Math.sin(ang) * 0.72;
+        chairs.push({ x: cx, y: CURB + 0.44, z: cz, yaw: -ang + Math.PI / 2, c: pick([P.red, P.blue, P.green, P.white, P.yellow]) });
+        for (let l = 0; l < 4; l++) {
+          chairLegs.push({ x: cx + Math.cos(l * 1.57 + 0.78) * 0.16, y: CURB + 0.22, z: cz + Math.sin(l * 1.57 + 0.78) * 0.16 });
+        }
+        if (rnd() < 0.5) bags.push({ x: cx + 0.3, y: CURB + 0.15, z: cz + 0.2, yaw: rnd() * 3, c: pick([0xd8d2c2, 0x2f4f7a, 0x8d3b2f, 0x33333a]) });
+      }
+      /* hanging bulbs over the table */
+      if (rnd() < 0.7) {
+        const y = 2.45;
+        bulbWire.push(p.x - sh.tx * 1.2, y + 0.55, p.z - sh.tz * 1.2, p.x + sh.tx * 1.2, y + 0.55, p.z + sh.tz * 1.2);
+        for (let k = 0; k < 4; k++) {
+          const f = (k + 0.5) / 4;
+          bulbs.push({ x: p.x + sh.tx * (f - 0.5) * 2.4, y: y + 0.2, z: p.z + sh.tz * (f - 0.5) * 2.4 });
+        }
+      }
+    }
+  });
+
+  IM(BOX, mat(P.wood, 0.9), crates, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, it.yaw, 0);
+    dummy.scale.set(0.46, 0.36, 0.34);
+  }, true);
+  const fruitIM = IM(SPH, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }), fruit, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(it.s, it.s * 0.9, it.s);
+  }, false);
+  tint(fruitIM, fruit, (it) => it.c);
+  IM(CYL, mat(P.white, 0.7), tables, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(0.8, 0.06, 0.8);
+  }, true);
+  IM(CYL, mat(P.metal, 0.5, 0.4), tableLegs, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(0.07, 0.7, 0.07);
+  }, false);
+  const chairIM = IM(BOX, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 }), chairs, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, it.yaw, 0);
+    dummy.scale.set(0.4, 0.06, 0.4);
+  }, true);
+  tint(chairIM, chairs, (it) => it.c);
+  const chairBackIM = IM(BOX, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 }), chairs, (it) => {
+    dummy.position.set(it.x + Math.sin(it.yaw) * 0.19, it.y + 0.24, it.z + Math.cos(it.yaw) * 0.19);
+    dummy.rotation.set(0, it.yaw, 0);
+    dummy.scale.set(0.4, 0.42, 0.05);
+  }, false);
+  tint(chairBackIM, chairs, (it) => it.c);
+  IM(CYL, mat(P.metal, 0.6, 0.2), chairLegs, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(0.035, 0.44, 0.035);
+  }, false);
+  const bagIM = IM(BOX, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }), bags, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, it.yaw, 0);
+    dummy.scale.set(0.26, 0.3, 0.16);
+  }, false);
+  tint(bagIM, bags, (it) => it.c);
+  if (bulbWire.length) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(bulbWire, 3));
+    W.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x2a2620, transparent: true, opacity: 0.8 })));
+  }
+  IM(SPH, new THREE.MeshStandardMaterial({ color: 0xfff0c8, emissive: 0xffcf7a, emissiveIntensity: 0.9, roughness: 0.4 }), bulbs, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(0.1, 0.12, 0.1);
+  }, false);
+  stats.shops = shopSlots.length;
+
+  /* =======================================================================
+     3) عربيات الشارع: كشري/عصير، عربة يد بالخضار
+     ======================================================================= */
+  const cartBody = [], cartGlass = [], cartWheel = [], cartUmb = [], cartUmbPole = [];
+  [0.06, 0.19, 0.31, 0.44, 0.57, 0.69, 0.81, 0.93].forEach((t, i) => {
+    const a = T.alongTrack(t);
+    const side = i % 2 ? 1 : -1;
+    const off = (HALF + 1.15 + 1.35) * side;
+    const x = a.p.x + a.n.x * off, z = a.p.z + a.n.z * off;
+    const yaw = a.ang + (side > 0 ? 0 : Math.PI);
+    cartBody.push({ x, y: CURB + 0.62, z, yaw, c: pick([P.red, P.blue, P.orange, P.teal]) });
+    cartGlass.push({ x, y: CURB + 1.25, z, yaw });
+    [-0.85, 0.85].forEach((dz) => cartWheel.push({ x, y: CURB + 0.36, z, yaw, dz }));
+    if (i % 2 === 0) {
+      cartUmb.push({ x, y: CURB + 2.35, z });
+      cartUmbPole.push({ x, y: CURB + 1.5, z });
+    }
+  });
+  const cIM = IM(BOX, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75 }), cartBody, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, it.yaw, 0);
+    dummy.scale.set(1.5, 0.9, 0.9);
+  }, true);
+  tint(cIM, cartBody, (it) => it.c);
+  IM(BOX, new THREE.MeshStandardMaterial({ color: 0xbfe0e8, transparent: true, opacity: 0.75, roughness: 0.2, metalness: 0.3 }), cartGlass, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, it.yaw, 0);
+    dummy.scale.set(1.35, 0.55, 0.8);
+  }, false);
+  IM(CYL, mat(P.tyre, 0.9), cartWheel, (it) => {
+    dummy.position.set(it.x + Math.sin(it.yaw) * it.dz, it.y, it.z + Math.cos(it.yaw) * it.dz);
+    dummy.rotation.set(0, it.yaw, Math.PI / 2);
+    dummy.scale.set(0.72, 0.1, 0.72);
+  }, false);
+  IM(CYL, mat(P.metal, 0.6, 0.3), cartUmbPole, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(0.06, 1.7, 0.06);
+  }, false);
+  const umbIM = IM(new THREE.ConeGeometry(0.5, 0.4, 10, 1, true), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, side: THREE.DoubleSide }), cartUmb, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(2.4, 1, 2.4);
+  }, true);
+  tint(umbIM, cartUmb, () => pick([P.red, P.green, P.blue, P.yellow]));
+
+  /* =======================================================================
+     4) فوضى الشارع: حواجز، إطارات، أقماع، بقع أسفلت، بلاعات، برك، قطط، موتوسيكلات
+     ======================================================================= */
+  const bollards = [], bollardCap = [], tyres = [], cones = [], patches = [], puddles = [], manholes = [];
+  for (let t = 0.004; t < 1; t += 0.012) {
+    const side = rnd() > 0.5 ? 1 : -1;
+    const a = T.alongTrack(t);
+    if (rnd() < 0.45) {
+      const off = (HALF + 1.28) * side;
+      bollards.push({ x: a.p.x + a.n.x * off, z: a.p.z + a.n.z * off });
+      bollardCap.push({ x: a.p.x + a.n.x * off, z: a.p.z + a.n.z * off });
+    }
+    if (rnd() < 0.3) {
+      const off = (HALF + 0.95) * side;
+      tyres.push({ x: a.p.x + a.n.x * off, z: a.p.z + a.n.z * off, yaw: rnd() * 3.14, tilt: (rnd() - 0.5) * 0.3 });
+    }
+    if (rnd() < 0.22) {
+      const off = (HALF - 0.5 - rnd() * 0.6) * side;
+      cones.push({ x: a.p.x + a.n.x * off, z: a.p.z + a.n.z * off });
+    }
+    if (rnd() < 0.5) {
+      const off = (rnd() - 0.5) * HALF * 1.5;
+      patches.push({ x: a.p.x + a.n.x * off, z: a.p.z + a.n.z * off, yaw: a.ang, w: 1.2 + rnd() * 3.4, d: 1.0 + rnd() * 2.6, c: pick([0x4a4a52, 0x3f4048, 0x555560]) });
+    }
+    if (rnd() < 0.3) {
+      const off = (HALF - 1.1 - rnd() * 1.4) * side;
+      puddles.push({ x: a.p.x + a.n.x * off, z: a.p.z + a.n.z * off, s: 0.7 + rnd() * 1.6 });
+    }
+    if (rnd() < 0.2) {
+      const off = (rnd() - 0.5) * HALF * 1.2;
+      manholes.push({ x: a.p.x + a.n.x * off, z: a.p.z + a.n.z * off });
+    }
+  }
+  IM(CYL, mat(P.white, 0.7), bollards, (it) => {
+    dummy.position.set(it.x, CURB + 0.4, it.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(0.18, 0.8, 0.18);
+  }, true);
+  IM(CYL, mat(P.red, 0.7), bollardCap, (it) => {
+    dummy.position.set(it.x, CURB + 0.72, it.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(0.19, 0.16, 0.19);
+  }, false);
+  IM(new THREE.TorusGeometry(0.36, 0.14, 6, 12), mat(P.tyre, 0.95), tyres, (it) => {
+    dummy.position.set(it.x, CURB + 0.36, it.z);
+    dummy.rotation.set(it.tilt, it.yaw, Math.PI / 2);
+    dummy.scale.set(1, 1, 1);
+  }, false);
+  IM(new THREE.ConeGeometry(0.26, 0.72, 8), mat(P.orange, 0.8), cones, (it) => {
+    dummy.position.set(it.x, 0.36, it.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+  }, true);
+  const patchIM = IM(PLN, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), patches, (it) => {
+    dummy.position.set(it.x, 0.035, it.z);
+    dummy.rotation.set(-Math.PI / 2, 0, it.yaw);
+    dummy.scale.set(it.w, it.d, 1);
+  }, false);
+  tint(patchIM, patches, (it) => it.c);
+  IM(new THREE.CircleGeometry(0.5, 12), new THREE.MeshStandardMaterial({ color: 0x5c7286, roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.5 }), puddles, (it) => {
+    dummy.position.set(it.x, 0.045, it.z);
+    dummy.rotation.set(-Math.PI / 2, 0, 0);
+    dummy.scale.set(it.s, it.s * 0.7, 1);
+  }, false);
+  IM(CYL, mat(0x4e4e56, 0.8, 0.2), manholes, (it) => {
+    dummy.position.set(it.x, 0.04, it.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(0.72, 0.06, 0.72);
+  }, false);
+
+  /* cats: body + head, two instanced meshes for the whole street */
+  const catBody = [], catHead = [], catTail = [];
+  for (let i = 0; i < 22; i++) {
+    const side = rnd() > 0.5 ? 1 : -1;
+    const a = T.alongTrack(rnd());
+    const off = (HALF + 1.15 + rnd() * 2.0) * side;
+    const x = a.p.x + a.n.x * off, z = a.p.z + a.n.z * off, yaw = rnd() * 6.28;
+    catBody.push({ x, y: CURB + 0.13, z, yaw, c: pick([0x4a4038, 0x8a7a66, 0xd8cdb8, 0x2b2b31]) });
+    catHead.push({ x: x + Math.sin(yaw) * 0.22, y: CURB + 0.22, z: z + Math.cos(yaw) * 0.22, yaw, c: 0x8a7a66 });
+    catTail.push({ x: x - Math.sin(yaw) * 0.24, y: CURB + 0.2, z: z - Math.cos(yaw) * 0.24, yaw });
+  }
+  const catIM = IM(BOX, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), catBody, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, it.yaw, 0);
+    dummy.scale.set(0.17, 0.2, 0.42);
+  }, false);
+  tint(catIM, catBody, (it) => it.c);
+  const catHeadIM = IM(SPH, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), catHead, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, it.yaw, 0);
+    dummy.scale.set(0.17, 0.17, 0.17);
+  }, false);
+  tint(catHeadIM, catHead, (it) => it.c);
+  IM(CYL, mat(0x4a4038, 0.9), catTail, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, it.yaw, 1.0);
+    dummy.scale.set(0.05, 0.3, 0.05);
+  }, false);
+
+  /* motorbikes parked on the kerb */
+  const mbWheel = [], mbBody = [], mbSeat = [], mbBar = [], mbBox = [];
+  for (let i = 0; i < 20; i++) {
+    const side = rnd() > 0.5 ? 1 : -1;
+    const a = T.alongTrack(rnd());
+    const off = (HALF + 1.15 + 0.5 + rnd() * 0.6) * side;
+    const x = a.p.x + a.n.x * off, z = a.p.z + a.n.z * off;
+    const yaw = a.ang + (rnd() - 0.5) * 0.5;
+    [-0.62, 0.62].forEach((dz) => mbWheel.push({ x: x + Math.sin(yaw) * dz, y: CURB + 0.3, z: z + Math.cos(yaw) * dz, yaw }));
+    mbBody.push({ x, y: CURB + 0.52, z, yaw, c: pick([0xc8392b, 0x2b2b31, 0x2f6ea8, 0x8f9299, 0xe8e4d8]) });
+    mbSeat.push({ x: x - Math.sin(yaw) * 0.18, y: CURB + 0.82, z: z - Math.cos(yaw) * 0.18, yaw });
+    mbBar.push({ x: x + Math.sin(yaw) * 0.42, y: CURB + 0.9, z: z + Math.cos(yaw) * 0.42, yaw });
+    if (rnd() < 0.5) mbBox.push({ x: x - Math.sin(yaw) * 0.5, y: CURB + 0.86, z: z - Math.cos(yaw) * 0.5, yaw });
+  }
+  IM(new THREE.CylinderGeometry(0.3, 0.3, 0.12, 12), mat(P.tyre, 0.9), mbWheel, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, it.yaw, Math.PI / 2);
+    dummy.scale.set(1, 1, 1);
+  }, false);
+  const mbIM = IM(BOX, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, metalness: 0.2 }), mbBody, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, it.yaw, 0);
+    dummy.scale.set(0.34, 0.34, 1.0);
+  }, true);
+  tint(mbIM, mbBody, (it) => it.c);
+  IM(BOX, mat(0x2a2a30, 0.6), mbSeat, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, it.yaw, 0);
+    dummy.scale.set(0.3, 0.12, 0.6);
+  }, false);
+  IM(CYL, mat(P.metal, 0.5, 0.5), mbBar, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, it.yaw, Math.PI / 2);
+    dummy.scale.set(0.05, 0.7, 0.05);
+  }, false);
+  IM(BOX, mat(0x33333a, 0.8), mbBox, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, it.yaw, 0);
+    dummy.scale.set(0.4, 0.32, 0.4);
+  }, false);
+
+  /* =======================================================================
+     5) الناس: واقفين على الأبواب، قاعدين على الطربيزات، شايلين شنط
+     ======================================================================= */
+  const bodies = [], heads = [], legs = [], bagsLate = [];
+  function person(x, z, yaw, sitting, h, cloth) {
+    const yBase = CURB;
+    const bh = sitting ? 0.5 : 0.74 * h;
+    bodies.push({ x, y: yBase + (sitting ? 0.5 : 0.72 * h) + 0.1, z, yaw, h: bh, c: cloth || pick(CLOTH) });
+    heads.push({ x, y: yBase + (sitting ? 0.92 : 1.28 * h) + 0.08, z, yaw, c: pick(SKIN), s: sitting ? 1 : h });
+    if (!sitting) legs.push({ x, y: yBase + 0.3, z, yaw, s: h });
+  }
+  /* people in shop doorways and standing about */
+  shopSlots.forEach((sh) => {
+    if (rnd() < 0.74) {
+      const d = 0.7 + rnd() * 0.5;
+      person(sh.x + sh.fx * d + sh.tx * (rnd() - 0.5) * 1.6, sh.z + sh.fz * d + sh.tz * (rnd() - 0.5) * 1.6,
+        sh.yaw + (rnd() - 0.5) * 1.4, false, 0.94 + rnd() * 0.14);
+      if (rnd() < 0.45) bagsLate.push({ x: sh.x + sh.fx * (d + 0.1), y: CURB + 0.16, z: sh.z + sh.fz * (d + 0.1), yaw: rnd() * 3, c: pick([0xd8d2c2, 0x2f4f7a, 0x8d3b2f, 0x33333a]) });
+    }
+  });
+  /* a few sitting at the tables */
+  tables.forEach((tb) => {
+    const n = 1 + Math.floor(rnd() * 2);
+    for (let k = 0; k < n; k++) {
+      const ang = rnd() * 6.28;
+      person(tb.x + Math.cos(ang) * 0.72, tb.z + Math.sin(ang) * 0.72, -ang + Math.PI / 2, true, 1);
+    }
+  });
+  const bodyIM = IM(BOX, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }), bodies, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, it.yaw, 0);
+    dummy.scale.set(0.44, it.h, 0.28);
+  }, true);
+  tint(bodyIM, bodies, (it) => it.c);
+  const headIM = IM(SPH, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }), heads, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, it.yaw, 0);
+    dummy.scale.set(0.29 * it.s, 0.29 * it.s, 0.29 * it.s);
+  }, true);
+  tint(headIM, heads, (it) => it.c);
+  const bagsLateIM = IM(BOX, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }), bagsLate, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, it.yaw, 0);
+    dummy.scale.set(0.26, 0.3, 0.16);
+  }, false);
+  tint(bagsLateIM, bagsLate, (it) => it.c);
+  IM(BOX, mat(0x3a3d44, 0.9), legs, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, it.yaw, 0);
+    dummy.scale.set(0.3, 0.6 * it.s, 0.24);
+  }, false);
+  stats.people = bodies.length;
+
+  /* =======================================================================
+     6) كابلات الكهرباء والتليفون: خطوط بين العمارات وعلى طول الشارع
+     ======================================================================= */
+  const cable = [];
+  function span(x1, y1, z1, x2, y2, z2, sag, seg) {
+    seg = seg || 7;
+    let px = x1, py = y1, pz = z1;
+    for (let i = 1; i <= seg; i++) {
+      const f = i / seg;
+      const x = x1 + (x2 - x1) * f, z = z1 + (z2 - z1) * f;
+      const y = y1 + (y2 - y1) * f - Math.sin(f * Math.PI) * sag;
+      cable.push(px, py, pz, x, y, z);
+      px = x; py = y; pz = z;
+    }
+  }
+  for (let t = 0.012; t < 1; t += 0.058) {
+    const a = T.alongTrack(t);
+    const off = HALF + 1.15 + WALK + 1.6;
+    const n = 1 + Math.floor(rnd() * 2);
+    for (let k = 0; k < n; k++) {
+      const y = 8.4 + rnd() * 2.6;
+      const y2 = y + (rnd() - 0.5) * 0.7;
+      span(a.p.x + a.n.x * off, y, a.p.z + a.n.z * off,
+        a.p.x - a.n.x * off, y2, a.p.z - a.n.z * off, 0.8 + rnd() * 1.0, 6);
+    }
+    /* cables running along the street between facades */
+    if (rnd() < 0.3) {
+      const b = T.alongTrack((t + 0.058) % 1);
+      const side = rnd() > 0.5 ? 1 : -1;
+      const o1 = (HALF + 1.15 + WALK + 1.2) * side;
+      span(a.p.x + a.n.x * o1, 8.8 + rnd() * 2.0, a.p.z + a.n.z * o1,
+        b.p.x + b.n.x * o1, 8.8 + rnd() * 2.0, b.p.z + b.n.z * o1, 0.3 + rnd() * 0.4, 4);
+    }
+  }
+  {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(cable, 3));
+    W.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x2c2c33, transparent: true, opacity: 0.55 })));
+  }
+
+  /* =======================================================================
+     7) عربيات محمّلة: صناديق وفرش على سطوح التكاتك الواقفة
+     ======================================================================= */
+  const cargo = [], sack = [];
+  [0.06, 0.29, 0.51, 0.72, 0.88].forEach((t, i) => {
+    if (i % 2 === 1) return;
+    const a = T.alongTrack(t);
+    const side = i % 2 ? 1 : -1;
+    const off = (HALF + 2.4) * side;
+    const p = a.p.clone().addScaledVector(a.n, off);
+    cargo.push({ x: p.x, y: 2.05, z: p.z, yaw: a.ang });
+    for (let k = 0; k < 3; k++) {
+      sack.push({ x: p.x + Math.sin(a.ang + 1.57) * (k - 1) * 0.42, y: 2.28, z: p.z + Math.cos(a.ang + 1.57) * (k - 1) * 0.42, yaw: a.ang });
+    }
+  });
+  IM(BOX, mat(P.wood2, 0.9), cargo, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, it.yaw, 0);
+    dummy.scale.set(0.9, 0.14, 1.5);
+  }, true);
+  IM(BOX, mat(P.sand, 0.95), sack, (it) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, it.yaw, 0);
+    dummy.scale.set(0.34, 0.3, 0.5);
+  }, false);
+
+  /* sidewalk kerb paint chips + faded lane dashes handled by the road texture already */
+  stats.total = Object.keys(stats).reduce((n, k) => n + (typeof stats[k] === "number" ? stats[k] : 0), 0);
 })();
 
 /* d-net.js — 2–4 player multiplayer over WebRTC (PeerJS for signalling only).
@@ -2621,7 +3417,7 @@ window.TUK = {};
   window.addEventListener("resize", () => {
     T.camera.aspect = window.innerWidth / window.innerHeight;
     T.camera.updateProjectionMatrix();
-    T.renderer.setSize(window.innerWidth, window.innerHeight);
+    if (T.sizeRenderer) T.sizeRenderer(); else T.renderer.setSize(window.innerWidth, window.innerHeight);
   });
 })();
 </script>
