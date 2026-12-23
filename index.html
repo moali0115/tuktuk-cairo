@@ -692,6 +692,29 @@ window.TUK = {};
     return geo;
   }
 
+  /* far-LOD facades: one shared window pattern, tinted per building */
+  const tints = [0xe6ded2, 0xded4c6, 0xd6c9b8, 0xd2d8dd, 0xdbcdb6, 0xcfc3ae, 0xdacab2, 0xc8bda9];
+  T.farMats = (function () {
+    const [c, x] = cvs(128, 128);
+    x.fillStyle = "#f2efe9"; x.fillRect(0, 0, 128, 128);
+    for (let r = 0; r < 4; r++) {
+      const y = r * 32;
+      x.fillStyle = "#cfc7ba"; x.fillRect(0, y + 28, 128, 3);
+      for (let k = 0; k < 4; k++) {
+        const wx = k * 32 + 8;
+        x.fillStyle = "#3c3c44"; x.fillRect(wx, y + 8, 17, 15);
+        x.fillStyle = "rgba(255,255,255,0.16)"; x.fillRect(wx, y + 8, 17, 4);
+      }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    if ("colorSpace" in tex) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 2;
+    return tints.map((t) => new THREE.MeshStandardMaterial({
+      map: tex, color: new THREE.Color(t).multiplyScalar(0.9), roughness: 0.96, metalness: 0.0
+    }));
+  })();
+
   const BUILD_STEP = 0.031;
   T.kitSlots = [];
   let bslot = 0;
@@ -704,16 +727,15 @@ window.TUK = {};
       bslot++;
       const tex = T.facades[Math.floor(rnd() * T.facades.length)];
       const g = scaleBoxUV(boxGeo.clone(), w / 9.5, h / 12.2);
-      const tints = [0xe6ded2, 0xded4c6, 0xd6c9b8, 0xd2d8dd, 0xdbcdb6, 0xcfc3ae, 0xdacab2, 0xc8bda9];
-      const tint = tints[Math.floor(rnd() * tints.length)];
+      const ti = Math.floor(rnd() * tints.length);
+      const tint = tints[ti];
       const m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.88, metalness: 0.03, color: tint });
       const lod = new THREE.LOD();
       const near = new THREE.Mesh(g, m);
       near.scale.set(w, h, d);
       near.castShadow = true; near.receiveShadow = true;
       lod.addLevel(near, 0);
-      const farMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(tint).multiplyScalar(0.86), roughness: 0.96, metalness: 0.0 });
-      const far = new THREE.Mesh(boxGeo, farMat);
+      const far = new THREE.Mesh(scaleBoxUV(boxGeo.clone(), w / 6.5, h / 9.5), T.farMats[ti]);
       far.scale.set(w, h, d);
       far.castShadow = true; far.receiveShadow = false;
       lod.addLevel(far, 78);
