@@ -1116,11 +1116,21 @@ window.TUK = {};
     const minT = [], domeT = [], towerT = [];
     for (let i = 0; i < 18; i++) {
       const a = rnd() * Math.PI * 2, rad = 200 + rnd() * 175;
-      minT.push([CX + Math.cos(a) * rad, CZ + Math.sin(a) * rad, 0.9 + rnd() * 0.7]);
+      minT.push([CX + Math.cos(a) * rad, CZ + Math.sin(a) * rad, 1.8 + rnd() * 1.2]);
     }
     for (let i = 0; i < 10; i++) {
       const a = rnd() * Math.PI * 2, rad = 210 + rnd() * 160;
-      domeT.push([CX + Math.cos(a) * rad, CZ + Math.sin(a) * rad, 0.9 + rnd() * 0.8]);
+      domeT.push([CX + Math.cos(a) * rad, CZ + Math.sin(a) * rad, 1.7 + rnd() * 1.0]);
+    }
+    /* a few near mosque landmarks: dome + twin minarets, readable from the street */
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 + 0.4 + rnd() * 0.3;
+      const rad = 186 + rnd() * 34;
+      const mx = CX + Math.cos(a) * rad, mz = CZ + Math.sin(a) * rad;
+      domeT.push([mx, mz, 2.2 + rnd() * 0.7]);
+      const tx = -Math.sin(a), tz = Math.cos(a), off = 22 + rnd() * 8;
+      minT.push([mx + tx * off, mz + tz * off, 2.1 + rnd() * 0.7]);
+      minT.push([mx - tx * off, mz - tz * off, 2.1 + rnd() * 0.7]);
     }
     for (let i = 0; i < 6; i++) {
       const a = rnd() * Math.PI * 2, rad = 300 + rnd() * 110;
