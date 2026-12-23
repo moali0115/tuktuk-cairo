@@ -15,7 +15,7 @@
     head: 0xfff4d2,
     tail: 0xd0392c,
     plate: 0xf2f0e7,
-    arch: 0x3d4148
+    arch: 0x2a2d33
   };
 
   /* ---------- part collection ---------- */
@@ -39,7 +39,11 @@
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
     const L = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
     nx /= L; ny /= L; nz /= L;
-    const sh = function (p) { return [p[0] + nx * out, p[1] + ny * out, p[2] + nz * out]; };
+    const k = 0.90;
+    const cx = (a[0] + b[0] + c[0] + d[0]) / 4, cy = (a[1] + b[1] + c[1] + d[1]) / 4, cz = (a[2] + b[2] + c[2] + d[2]) / 4;
+    const sh = function (p) {
+      return [cx + (p[0] - cx) * k + nx * out, cy + (p[1] - cy) * k + ny * out, cz + (p[2] - cz) * k + nz * out];
+    };
     const A = sh(a), B = sh(b), Cc = sh(c), D = sh(d);
     const g = new T3.BufferGeometry();
     g.setAttribute('position', new T3.Float32BufferAttribute([
@@ -104,11 +108,11 @@
   }
 
   /* ---------- shared detail helpers ---------- */
-  function wheelsAndArches(P, axles, zHalf, R) {
+  function wheelsAndArches(P, axles, zHalf, R, wz) {
     for (let i = 0; i < axles.length; i++) {
       for (let s = -1; s <= 1; s += 2) {
         /* fender arch: half ring just proud of the side */
-        const g = new T3.RingGeometry(R * 1.00, R * 1.20, 14, 1, 0, Math.PI);
+        const g = new T3.RingGeometry(R * 0.96, R * 1.09, 16, 1, 0, Math.PI);
         const m = new T3.Matrix4();
         m.setPosition(axles[i], R, s * (zHalf + 0.004));
         push(P, 'detail', C.arch, g, m);
@@ -118,8 +122,8 @@
 
   function bumpersAndLights(P, L, W, noseY, tailY, headZ, tailZ) {
     /* bumpers */
-    addBox(P, 'detail', C.bumper, 0.16, 0.24, W - 0.06, L / 2 - 0.02, noseY, 0);
-    addBox(P, 'detail', C.bumper, 0.16, 0.24, W - 0.06, -L / 2 + 0.02, tailY, 0);
+    addBox(P, 'detail', C.bumper, 0.14, 0.20, W - 0.10, L / 2 - 0.04, noseY + 0.10, 0);
+    addBox(P, 'detail', C.bumper, 0.14, 0.20, W - 0.10, -L / 2 + 0.04, tailY + 0.10, 0);
     /* headlights */
     for (let s = -1; s <= 1; s += 2) {
       addBox(P, 'bright', C.head, 0.06, 0.17, 0.34, L / 2 + 0.01, noseY + 0.18, s * headZ);
@@ -133,8 +137,8 @@
 
   function mirrors(P, x, y, zHalf) {
     for (let s = -1; s <= 1; s += 2) {
-      addBox(P, 'detail', C.trim, 0.05, 0.04, 0.11, x, y, s * (zHalf + 0.05));
-      addBox(P, 'paint', 0xffffff, 0.13, 0.10, 0.06, x - 0.02, y + 0.02, s * (zHalf + 0.13));
+      addBox(P, 'detail', C.trim, 0.035, 0.035, 0.10, x, y, s * (zHalf + 0.06));
+      addBox(P, 'paint', 0xffffff, 0.10, 0.085, 0.055, x - 0.02, y + 0.015, s * (zHalf + 0.15));
     }
   }
 
@@ -149,7 +153,7 @@
   /* ---------- the four silhouettes ---------- */
   const DEF = {
     sedan: {
-      L: 4.4, W: 1.78, R: 0.34, axles: [1.42, -1.42], wz: 0.79,
+      L: 4.4, W: 1.78, R: 0.34, axles: [1.42, -1.42], wz: 0.76,
       body: [[2.12, 0.44], [2.20, 0.62], [2.10, 0.80], [1.30, 0.88], [1.02, 0.96],
              [0.62, 1.46], [-0.80, 1.48], [-1.28, 1.00], [-2.06, 0.94], [-2.18, 0.78], [-2.20, 0.44]],
       glass: [
@@ -162,7 +166,7 @@
       noseY: 0.42, tailY: 0.42, headZ: 0.56, tailZ: 0.60
     },
     hatch: {
-      L: 3.6, W: 1.68, R: 0.32, axles: [1.16, -1.16], wz: 0.74,
+      L: 3.6, W: 1.68, R: 0.32, axles: [1.16, -1.16], wz: 0.71,
       body: [[1.72, 0.42], [1.80, 0.60], [1.70, 0.78], [1.06, 0.86], [0.68, 0.96],
              [0.20, 1.52], [-1.40, 1.54], [-1.60, 1.26], [-1.74, 0.90], [-1.78, 0.42]],
       glass: [
@@ -176,7 +180,7 @@
       noseY: 0.40, tailY: 0.40, headZ: 0.52, tailZ: 0.54
     },
     van: {
-      L: 4.5, W: 1.90, R: 0.36, axles: [1.46, -1.46], wz: 0.84,
+      L: 4.5, W: 1.90, R: 0.36, axles: [1.46, -1.46], wz: 0.82,
       body: [[2.14, 0.40], [2.24, 0.62], [2.20, 0.92], [2.06, 1.06], [2.00, 1.92],
              [-2.18, 1.94], [-2.24, 1.62], [-2.24, 0.40]],
       glass: [
@@ -190,7 +194,7 @@
       noseY: 0.44, tailY: 0.44, headZ: 0.62, tailZ: 0.62
     },
     pickup: {
-      L: 4.8, W: 1.85, R: 0.36, axles: [1.52, -1.52], wz: 0.80,
+      L: 4.8, W: 1.85, R: 0.36, axles: [1.55, -1.48], wz: 0.795,
       body: [[2.26, 0.44], [2.36, 0.62], [2.28, 0.82], [1.72, 0.90], [1.26, 0.98],
              [0.88, 1.58], [0.30, 1.60], [0.30, 0.92], [-2.30, 0.92], [-2.38, 0.72], [-2.40, 0.44]],
       glass: [[[1.18, 1.02], [0.92, 1.52], [0.36, 1.52], [0.36, 1.02]]],
@@ -215,17 +219,17 @@
     bumpersAndLights(P, d.L, W, d.noseY, d.tailY, d.headZ, d.tailZ);
     mirrors(P, d.mirX, d.mirY, zh);
     doorSeams(P, d.seamX, d.seamY[0], d.seamY[1], zh);
-    wheelsAndArches(P, d.axles, zh, d.R);
+    wheelsAndArches(P, d.axles, zh, d.R, d.wz);
     if (d.roofRack) {
       addBox(P, 'detail', C.trim, 3.2, 0.05, 0.06, -0.2, 2.00, 0.66);
       addBox(P, 'detail', C.trim, 3.2, 0.05, 0.06, -0.2, 2.00, -0.66);
     }
     if (d.bed) {
       /* open bed: floor, two side walls, tailgate */
-      addBox(P, 'detail', C.trim, 2.56, 0.04, W - 0.16, -1.06, 0.94, 0);
-      addBox(P, 'paint', 0xffffff, 2.56, 0.34, 0.08, -1.06, 1.11, zh - 0.05);
-      addBox(P, 'paint', 0xffffff, 2.56, 0.34, 0.08, -1.06, 1.11, -(zh - 0.05));
-      addBox(P, 'paint', 0xffffff, 0.08, 0.34, W - 0.08, -2.34, 1.11, 0);
+      addBox(P, 'detail', C.trim, 2.54, 0.05, W - 0.16, -1.07, 0.955, 0);
+      addBox(P, 'paint', 0xffffff, 2.54, 0.46, 0.10, -1.07, 1.17, zh - 0.05);
+      addBox(P, 'paint', 0xffffff, 2.54, 0.46, 0.10, -1.07, 1.17, -(zh - 0.05));
+      addBox(P, 'paint', 0xffffff, 0.10, 0.46, W - 0.06, -2.35, 1.17, 0);
     }
     return {
       paint: merge(P.paint), detail: merge(P.detail), bright: merge(P.bright),
@@ -248,6 +252,23 @@
       bright: new T3.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.12 })
     };
   };
+
+  /* soft footprint shadow, so a car always sits on its own dark patch */
+  function footprintTexture() {
+    if (V._footTex) return V._footTex;
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const g = c.getContext('2d');
+    const grd = g.createRadialGradient(64, 64, 6, 64, 64, 62);
+    grd.addColorStop(0, 'rgba(0,0,0,0.62)');
+    grd.addColorStop(0.50, 'rgba(0,0,0,0.40)');
+    grd.addColorStop(0.82, 'rgba(0,0,0,0.12)');
+    grd.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 128, 128);
+    V._footTex = new T3.CanvasTexture(c);
+    return V._footTex;
+  }
 
   /* ---------- rig: instanced meshes for all vehicles in a scene ---------- */
   V.Rig = function (counts, opts) {
@@ -273,14 +294,26 @@
     });
     const tyreG = new T3.CylinderGeometry(1, 1, 1, 16, 1);
     tyreG.rotateX(Math.PI / 2);
-    const rimG = new T3.CylinderGeometry(0.60, 0.60, 1.04, 12, 1);
+    const rimG = new T3.CylinderGeometry(0.54, 0.54, 1.04, 14, 1);
     rimG.rotateX(Math.PI / 2);
+    const hubG = new T3.CylinderGeometry(0.21, 0.21, 1.08, 10, 1);
+    hubG.rotateX(Math.PI / 2);
     rig.tyre = new T3.InstancedMesh(tyreG, new T3.MeshStandardMaterial({ color: C.tyre, roughness: 0.85 }), total * 4);
     rig.rim = new T3.InstancedMesh(rimG, new T3.MeshStandardMaterial({ color: C.rim, roughness: 0.4, metalness: 0.6 }), total * 4);
-    rig.tyre.count = 0; rig.rim.count = 0;
-    rig.tyre.frustumCulled = false; rig.rim.frustumCulled = false;
-    rig.tyre.castShadow = false; rig.rim.castShadow = false;
-    rig.group.add(rig.tyre); rig.group.add(rig.rim);
+    rig.hub = new T3.InstancedMesh(hubG, new T3.MeshStandardMaterial({ color: 0x3f4348, roughness: 0.55, metalness: 0.4 }), total * 4);
+    rig.tyre.count = 0; rig.rim.count = 0; rig.hub.count = 0;
+    rig.tyre.frustumCulled = false; rig.rim.frustumCulled = false; rig.hub.frustumCulled = false;
+    rig.tyre.castShadow = false; rig.rim.castShadow = false; rig.hub.castShadow = false;
+    rig.group.add(rig.tyre); rig.group.add(rig.rim); rig.group.add(rig.hub);
+    const footG = new T3.PlaneGeometry(1, 1);
+    footG.rotateX(-Math.PI / 2);
+    rig.foot = new T3.InstancedMesh(footG, new T3.MeshBasicMaterial({
+      map: footprintTexture(), transparent: true, depthWrite: false, opacity: 0.85
+    }), total);
+    rig.foot.count = 0;
+    rig.foot.frustumCulled = false;
+    rig.group.add(rig.foot);
+    rig.footSlot = 0;
     rig.wheelSlot = 0;
 
     const dummy = new T3.Object3D();
@@ -302,8 +335,16 @@
       set.paint.count = i + 1;
       set.detail.count = i + 1;
       set.bright.count = i + 1;
+      /* footprint shadow under the car */
+      const bb = V.build(type);
+      dummy.position.set(x, 0.014, z);
+      dummy.rotation.set(0, yaw, 0);
+      dummy.scale.set(bb.L * 1.12, 1, bb.W * 1.34);
+      dummy.updateMatrix();
+      rig.foot.setMatrixAt(rig.footSlot++, dummy.matrix);
+      rig.foot.count = rig.footSlot;
       /* wheels */
-      const b = V.build(type);
+      const b = bb;
       for (let k = 0; k < b.axles.length; k++) {
         for (let s = -1; s <= 1; s += 2) {
           const lx = b.axles[k], lz = s * b.wz;
@@ -315,11 +356,13 @@
           dummy.updateMatrix();
           rig.tyre.setMatrixAt(rig.wheelSlot, dummy.matrix);
           rig.rim.setMatrixAt(rig.wheelSlot, dummy.matrix);
+          rig.hub.setMatrixAt(rig.wheelSlot, dummy.matrix);
           rig.wheelSlot++;
         }
       }
       rig.tyre.count = rig.wheelSlot;
       rig.rim.count = rig.wheelSlot;
+      rig.hub.count = rig.wheelSlot;
       return i;
     };
 
@@ -334,6 +377,8 @@
       });
       rig.tyre.instanceMatrix.needsUpdate = true;
       rig.rim.instanceMatrix.needsUpdate = true;
+      rig.hub.instanceMatrix.needsUpdate = true;
+      rig.foot.instanceMatrix.needsUpdate = true;
     };
     return rig;
   };
