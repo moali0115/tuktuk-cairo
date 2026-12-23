@@ -292,14 +292,16 @@ window.TUK = {};
   T.scene = scene; T.camera = camera;
 
   /* ---------- sky ---------- */
-  const SUN_DIR = new THREE.Vector3(0.52, 0.44, -0.73).normalize();
+  /* the sun direction IS the key light direction, so the disc in the sky and
+     the shadows on the ground can never disagree */
+  const SUN_DIR = new THREE.Vector3(46, 62, -54).normalize();
   T.SUN_DIR = SUN_DIR;
   const skyUniforms = {
-    top: { value: new THREE.Color(0x1d4e80) },
-    mid: { value: new THREE.Color(0x82b6d8) },
-    bot: { value: new THREE.Color(0xf0c893) },
+    top: { value: new THREE.Color(0x2b6aa8) },
+    mid: { value: new THREE.Color(0x8fbde3) },
+    bot: { value: new THREE.Color(0xe4d2b6) },
     sun: { value: SUN_DIR.clone() },
-    sunCol: { value: new THREE.Color(0xfff2cf) }
+    sunCol: { value: new THREE.Color(0xfff3d8) }
   };
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyUniforms,
@@ -307,15 +309,48 @@ window.TUK = {};
     fragmentShader: [
       "uniform vec3 top; uniform vec3 mid; uniform vec3 bot; uniform vec3 sun; uniform vec3 sunCol;",
       "varying vec3 vP;",
+      "float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453123); }",
+      "float vnoise(vec2 p){",
+      "  vec2 i = floor(p), f = fract(p);",
+      "  vec2 u = f*f*(3.0-2.0*f);",
+      "  return mix(mix(hash(i), hash(i+vec2(1.0,0.0)), u.x), mix(hash(i+vec2(0.0,1.0)), hash(i+vec2(1.0,1.0)), u.x), u.y);",
+      "}",
+      "float fbm4(vec2 p){",
+      "  float v = 0.0, a = 0.52;",
+      "  for (int i = 0; i < 4; i++) { v += a*vnoise(p); p = p*2.07 + 7.3; a *= 0.5; }",
+      "  return v;",
+      "}",
       "void main(){",
       "  vec3 d = normalize(vP);",
-      "  float h = clamp(d.y*1.05+0.02, -1.0, 1.0);",
-      "  vec3 c = mix(bot, mid, smoothstep(-0.02, 0.30, h));",
-      "  c = mix(c, top, smoothstep(0.22, 0.85, h));",
-      "  float s = max(dot(d, normalize(sun)), 0.0);",
-      "  c += sunCol * pow(s, 120.0) * 0.95;",
-      "  c += sunCol * pow(s, 9.0) * 0.16;",
-      "  c += sunCol * pow(1.0 - abs(h), 6.0) * 0.08;",
+      "  float h = clamp(d.y, -1.0, 1.0);",
+      "  vec3 c = mix(bot, mid, smoothstep(-0.03, 0.34, h));",
+      "  c = mix(c, top, smoothstep(0.26, 0.96, h));",
+      "  float s = max(dot(d, sun), 0.0);",
+      "  c += sunCol * pow(s, 1500.0) * 2.2;",
+      "  c += sunCol * pow(s, 40.0) * 0.34;",
+      "  c += sunCol * pow(s, 6.0) * 0.10;",
+      "  float hz = pow(1.0 - clamp(abs(h), 0.0, 1.0), 5.0);",
+      "  float sunAz = pow(max(dot(normalize(vec3(d.x, 0.0, d.z)), normalize(vec3(sun.x, 0.0, sun.z))), 0.0), 2.0);",
+      "  c = mix(c, bot * 1.05, hz * (0.30 + 0.42*sunAz));",
+      "  c += sunCol * hz * sunAz * 0.14;",
+      "  if (h > 0.004) {",
+      "    vec2 uv = d.xz / (h + 0.30) * 0.85;",
+      "    float w = fbm4(uv * 1.1 + 11.3);",
+      "    vec2 q = uv + vec2(w - 0.5, (w - 0.5) * 0.8) * 1.4;",
+      "    float cover = fbm4(q * 0.55 + 3.1);",
+      "    float base = fbm4(q * 1.45);",
+      "    float fine = vnoise(q * 5.5);",
+      "    float mass = smoothstep(0.44, 0.60, base * 0.95 + fine * 0.12);",
+      "    float dens = mass * smoothstep(0.36, 0.58, cover);",
+      "    vec2 sd = normalize(vec2(sun.x, sun.z)) * 0.30;",
+      "    float lit = fbm4((q + sd) * 1.45);",
+      "    float sh = clamp((mass - lit) * 2.4 + 0.46, 0.0, 1.0);",
+      "    vec3 cc = mix(vec3(0.60, 0.64, 0.71), vec3(1.0, 0.99, 0.965), sh);",
+      "    cc = mix(cc, bot * 1.02, hz * 0.55);",
+      "    cc += sunCol * pow(s, 10.0) * 0.22;",
+      "    float fade = smoothstep(0.015, 0.13, h) * (1.0 - 0.35 * smoothstep(0.60, 0.99, h));",
+      "    c = mix(c, cc, dens * fade * 0.95);",
+      "  }",
       "  gl_FragColor = vec4(c, 1.0);",
       "}"
     ].join("\n")
@@ -338,7 +373,7 @@ window.TUK = {};
   const hemi = new THREE.HemisphereLight(0xbfdcff, 0xffc796, 0.46);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff1d6, 2.15);
-  sun.position.set(46, 62, -54);
+  sun.position.copy(SUN_DIR).multiplyScalar(118);
   sun.castShadow = true;
   const PHONE = Math.min(window.innerWidth || 1280, window.innerHeight || 720) < 700;
   sun.shadow.mapSize.set(PHONE ? 1024 : 2048, PHONE ? 1024 : 2048);
@@ -1095,6 +1130,8 @@ window.TUK = {};
 
   /* clouds */
   {
+    /* sprite clouds retired: the sky shader paints the clouds now. the loop
+       still runs so the seeded rnd() sequence for the city stays identical. */
     const m = new THREE.SpriteMaterial({ map: T.texCloud, transparent: true, opacity: 0.42, depthWrite: false, fog: false });
     for (let i = 0; i < 9; i++) {
       const s = new THREE.Sprite(m);
@@ -1102,7 +1139,6 @@ window.TUK = {};
       s.position.set(Math.cos(ang) * r, 150 + rnd() * 70, Math.sin(ang) * r - 60);
       const k = 70 + rnd() * 70;
       s.scale.set(k, k * 0.45, 1);
-      scene.add(s);
     }
   }
 
@@ -1474,6 +1510,8 @@ window.TUK = {};
       T.clutter.push({ body, mesh });
     });
     function CFG_half() { return T.CFG.roadHalf; }
+    /* solid traffic: created once the world exists */
+    if (T.addTrafficBodies) T.addTrafficBodies();
     return world;
   };
 
@@ -2106,6 +2144,35 @@ window.TUK = {};
   trafRig.finish();
   T.trafRig = trafRig; T.traffic = traffic;
 
+  /* ---- solid traffic ----
+     one kinematic collider per car, so a tuktuk that hits a car hits the body
+     instead of driving through it. The cars stay driven by the spline and the
+     follow-the-car-ahead rule above; the collider only mirrors their pose, so
+     spacing between cars keeps working no matter what the player does. */
+  T.addTrafficBodies = function () {
+    const world = T.world;
+    if (!world || !window.RAPIER) return;
+    traffic.forEach(function (v) {
+      if (v.body) return;
+      const b = V.build(v.type);
+      v.L = b.L; v.W = b.W;
+      const a = T.alongTrack(v.t);
+      const off = v.off * v.lane;
+      const yaw = yawAlong(a.tg) + (v.lane > 0 ? 0 : Math.PI);
+      const body = world.createRigidBody(
+        RAPIER.RigidBodyDesc.kinematicPositionBased()
+          .setTranslation(a.p.x + a.n.x * off, 0.85, a.p.z + a.n.z * off)
+          .setRotation(T.quatY(yaw))
+      );
+      world.createCollider(
+        RAPIER.ColliderDesc.cuboid(b.L / 2, 0.8, b.W / 2).setFriction(0.85).setRestitution(0.25),
+        body
+      );
+      v.body = body;
+      v.bodyPlaced = true;
+    });
+  };
+
   /* ---------------- per-frame update ---------------- */
   const TRACK = T.TRACK_LEN || 300;
   T.updateLife = function (dt, cam) {
@@ -2161,7 +2228,12 @@ window.TUK = {};
       const a = T.alongTrack(v.t);
       const off = v.off * v.lane;
       const x = a.p.x + a.n.x * off, z = a.p.z + a.n.z * off;
-      trafRig.pose(v.h, x, z, yawAlong(a.tg) + (v.lane > 0 ? 0 : Math.PI));
+      const yaw = yawAlong(a.tg) + (v.lane > 0 ? 0 : Math.PI);
+      trafRig.pose(v.h, x, z, yaw);
+      if (v.body) {
+        v.body.setNextKinematicTranslation({ x: x, y: 0.85, z: z });
+        v.body.setNextKinematicRotation(T.quatY(yaw));
+      }
     }
     trafRig.flush();
   };
@@ -3090,11 +3162,22 @@ window.TUK = {};
     T.scene.add(model.group);
     r.model = model;
     r.wheelSpin = 0;
+    /* solid ghost: a kinematic collider that follows the received pose, so the
+       local tuktuk bumps into the other players instead of passing through them.
+       Every phone does this for every other player, so the collision holds on
+       both sides of a hotspot race. */
+    if (T.world && !r.body && window.RAPIER) {
+      const body = T.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
+      T.world.createCollider(RAPIER.ColliderDesc.cuboid(0.95, 0.6, 1.5).setFriction(0.6).setRestitution(0.3), body);
+      r.body = body;
+      r.bodyPlaced = false;
+    }
     return model;
   }
 
   function removeGhost(id) {
     const r = net.remotes[id];
+    if (r && r.body && T.world) { try { T.world.removeRigidBody(r.body); } catch (e) {} r.body = null; }
     if (r && r.model) { T.scene.remove(r.model.group); }
   }
 
@@ -3142,16 +3225,18 @@ window.TUK = {};
       lean.position.y = -0.90 + Math.sin(now * 0.011 + (+key)) * Math.min(speed, 18) * 0.0018;
       lean.rotation.z = T.damp(lean.rotation.z, 0, 6, dt);
 
-      /* soft bump: the local car gets pushed away when a remote overlaps it */
-      const p = T.player;
-      if (p) {
-        const t = p.chassis.translation();
-        const dx = t.x - g.position.x, dz = t.z - g.position.z;
-        const d2 = dx * dx + dz * dz;
-        if (d2 < 9.5 && Math.abs(t.y - g.position.y) < 2.2) {
-          const d = Math.sqrt(d2) || 0.001;
-          const push = (3.08 - d) * 9.0 * dt * 60 * 0.06;
-          p.chassis.applyImpulse({ x: (dx / d) * push, y: 0.4 * push * 0.2, z: (dz / d) * push }, true);
+      /* the collider follows the smoothed ghost pose. On the first frame after a
+         ghost appears or reappears we snap it instead of sliding it, so a late
+         join does not shove the local tuktuk across the road. */
+      if (r.body) {
+        const q = g.quaternion;
+        if (!r.bodyPlaced) {
+          r.body.setTranslation({ x: g.position.x, y: 1.0, z: g.position.z }, true);
+          r.body.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true);
+          r.bodyPlaced = true;
+        } else {
+          r.body.setNextKinematicTranslation({ x: g.position.x, y: 1.0, z: g.position.z });
+          r.body.setNextKinematicRotation({ x: q.x, y: q.y, z: q.z, w: q.w });
         }
       }
     }
