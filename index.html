@@ -775,7 +775,11 @@ window.TUK = {};
     return im;
   }
   instanced(boxGeo, new THREE.MeshStandardMaterial({ color: 0xd8cdb8, roughness: 0.85 }), detail.balc, (o, it) => {
-    o.position.set(it.x, it.y, it.z); o.rotation.set(0, it.ry, 0); o.scale.set(0.85, 0.16, it.w);
+    o.position.set(it.x, it.y, it.z); o.rotation.set(0, it.ry, 0); o.scale.set(0.85, 0.2, it.w);
+  });
+  instanced(boxGeo, new THREE.MeshStandardMaterial({ color: 0xcfc6b4, roughness: 0.8 }), detail.balc, (o, it) => {
+    o.position.set(it.x + 0.34 * Math.cos(it.ry), it.y + 0.34, it.z - 0.34 * Math.sin(it.ry));
+    o.rotation.set(0, it.ry, 0); o.scale.set(0.14, 0.5, it.w);
   });
   instanced(boxGeo, new THREE.MeshStandardMaterial({ color: 0xd8d2c6, roughness: 0.6, metalness: 0.3 }), detail.ac, (o, it) => {
     o.position.set(it.x, it.y, it.z); o.rotation.set(0, it.ry, 0); o.scale.set(0.85, 0.55, 0.42);
@@ -865,15 +869,7 @@ window.TUK = {};
     const hm = new THREE.InstancedMesh(headGeo, headMat, heads.length);
     heads.forEach((it, i) => { o.position.set(it.x, it.y, it.z); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrix(); hm.setMatrixAt(i, o.matrix); });
     world3.add(hm);
-    // glow sprites
-    const glowMat = new THREE.SpriteMaterial({ map: T.texGlow, color: 0xffe6b0, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false });
-    heads.forEach((it) => {
-      const s = new THREE.Sprite(glowMat);
-      s.position.set(it.x, it.y, it.z);
-      s.scale.set(1.7, 1.7, 1);
-      world3.add(s);
-      T.stream.push({ o: s, r: 105 });
-    });
+    // no glow sprites: in daylight they read as white balls hanging in the air
     // power wires between consecutive lamps (both sides)
     const wireMat = new THREE.LineBasicMaterial({ color: 0x2a2a30, transparent: true, opacity: 0.65 });
     const wv = [];
