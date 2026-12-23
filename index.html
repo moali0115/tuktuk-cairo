@@ -1562,7 +1562,7 @@ window.TUK = {};
 
   const CLOTH = [0xe8e2d4, 0x2f4f7a, 0x8d3b2f, 0x2f6b46, 0x33333a, 0xb98a3f, 0xd9d2c2, 0x6a4a7a, 0x1f6f74];
   const SKIN = [0xd9a878, 0xc08a5e, 0xa8724a, 0xe0b48c];
-  const CARS = [0xf2efe6, 0xf2efe6, 0xe8e4d8, 0x7d8894, 0x8f9299, 0xb23a2c, 0x2f5f8a, 0xd9c37a, 0x5a6f8a, 0xc9cfd6];
+  const CARS = [0xf2efe6, 0xf2efe6, 0xe8e4d8, 0xdcd9cf, 0xc9cfd6, 0xb23a2c, 0x8fb2cf, 0xd9c37a, 0xeae7dd, 0xa8b0b8];
 
   const dummy = new THREE.Object3D();
 
@@ -1605,15 +1605,20 @@ window.TUK = {};
   const parkBody = new THREE.InstancedMesh(
     boxGeo, new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.35 }), PARK_N);
   const parkTop = new THREE.InstancedMesh(
-    boxGeo, new THREE.MeshStandardMaterial({ color: 0x62717f, roughness: 0.12, metalness: 0.6 }), PARK_N);
+    boxGeo, new THREE.MeshStandardMaterial({ color: 0x5a6b7a, roughness: 0.08, metalness: 0.55 }), PARK_N);
   parkBody.castShadow = true; parkBody.receiveShadow = true; parkTop.castShadow = true;
   T.scene.add(parkBody); T.scene.add(parkTop);
+  /* painted roof over the glass band + a B-pillar, so the cab reads as a real greenhouse */
+  const parkRoof = new THREE.InstancedMesh(
+    boxGeo, new THREE.MeshStandardMaterial({ roughness: 0.42, metalness: 0.4 }), PARK_N);
+  const parkPillar = new THREE.InstancedMesh(
+    boxGeo, new THREE.MeshStandardMaterial({ roughness: 0.42, metalness: 0.4 }), PARK_N);
+  parkRoof.castShadow = true; parkRoof.receiveShadow = true; parkPillar.castShadow = false;
+  T.scene.add(parkRoof); T.scene.add(parkPillar);
 
   const WHEEL_GEO = new THREE.CylinderGeometry(0.34, 0.34, 0.22, 10);
   const parkWheel = new THREE.InstancedMesh(WHEEL_GEO, new THREE.MeshStandardMaterial({ color: 0x24242a, roughness: 0.9 }), PARK_N * 4);
   parkWheel.castShadow = false; T.scene.add(parkWheel);
-  const parkRoof = new THREE.InstancedMesh(boxGeo, new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.3 }), PARK_N);
-  parkRoof.castShadow = true; T.scene.add(parkRoof);
   const parkLoad = new THREE.InstancedMesh(boxGeo, new THREE.MeshStandardMaterial({ color: 0xb08a52, roughness: 0.85 }), PARK_N);
   parkLoad.castShadow = true; T.scene.add(parkLoad);
   let wi = 0;
@@ -1627,26 +1632,27 @@ window.TUK = {};
     const off = (HALF - 1.5) * side;
     const x = a.p.x + a.n.x * off, z = a.p.z + a.n.z * off;
     const yaw = Math.atan2(-a.tg.x, -a.tg.z) + (side > 0 ? Math.PI : 0) + (rnd() - 0.5) * 0.08;
-    dummy.position.set(x, 0.62, z); dummy.rotation.set(0, yaw, 0); dummy.scale.set(1.78, 0.62, 3.9);
+    dummy.position.set(x, 0.60, z); dummy.rotation.set(0, yaw, 0); dummy.scale.set(1.72, 0.66, 3.6);
     dummy.updateMatrix(); parkBody.setMatrixAt(pi, dummy.matrix);
     cTmp.setHex(CARS[Math.floor(rnd() * CARS.length)]);
     parkBody.setColorAt(pi, cTmp);
-    dummy.position.set(x, 1.16, z); dummy.scale.set(1.62, 0.5, 1.9);
+    dummy.position.set(x, 1.26, z); dummy.scale.set(1.50, 0.72, 1.96);
     dummy.updateMatrix(); parkTop.setMatrixAt(pi, dummy.matrix);
-    dummy.position.set(x, 1.44, z); dummy.scale.set(1.56, 0.1, 1.72);
-    dummy.updateMatrix(); parkRoof.setMatrixAt(pi, dummy.matrix);
-    parkRoof.setColorAt(pi, cTmp);
-    T.cols.push({ hx: 0.9, hy: 0.72, hz: 2.0, x: x, y: 0.72, z: z, ry: yaw });
+    dummy.position.set(x, 1.65, z); dummy.scale.set(1.62, 0.14, 2.08);
+    dummy.updateMatrix(); parkRoof.setMatrixAt(pi, dummy.matrix); parkRoof.setColorAt(pi, cTmp);
+    dummy.position.set(x, 1.26, z); dummy.scale.set(1.54, 0.72, 0.09);
+    dummy.updateMatrix(); parkPillar.setMatrixAt(pi, dummy.matrix); parkPillar.setColorAt(pi, cTmp);
+    T.cols.push({ hx: 0.88, hy: 0.78, hz: 1.85, x: x, y: 0.78, z: z, ry: yaw });
     /* four wheels so the parked cars read as cars, not slabs */
     for (let q = 0; q < 4; q++) {
-      const sx = q < 2 ? -0.86 : 0.86, sz = q % 2 ? -1.28 : 1.28;
+      const sx = q < 2 ? -0.87 : 0.87, sz = q % 2 ? -1.18 : 1.18;
       dummy.position.set(x + Math.cos(yaw) * sx + Math.sin(yaw) * sz, 0.34, z - Math.sin(yaw) * sx + Math.cos(yaw) * sz);
       dummy.rotation.set(0, yaw, Math.PI / 2); dummy.scale.set(1, 1, 1);
       dummy.updateMatrix(); parkWheel.setMatrixAt(wi++, dummy.matrix);
     }
     /* some cars carry a load on the roof */
     if (rnd() < 0.3) {
-      dummy.position.set(x, 1.56, z); dummy.rotation.set(0, yaw, 0); dummy.scale.set(1.5, 0.34, 1.7);
+      dummy.position.set(x, 1.90, z); dummy.rotation.set(0, yaw, 0); dummy.scale.set(1.5, 0.34, 1.7);
       dummy.updateMatrix(); parkLoad.setMatrixAt(li, dummy.matrix);
       loadOn.push(li);
     }
@@ -1655,6 +1661,7 @@ window.TUK = {};
   }
   if (parkBody.instanceColor) parkBody.instanceColor.needsUpdate = true;
   if (parkRoof.instanceColor) parkRoof.instanceColor.needsUpdate = true;
+  if (parkPillar.instanceColor) parkPillar.instanceColor.needsUpdate = true;
   T.scene.add(parkTop);
   /* hide the unused load slots */
   const zeroM = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -1666,15 +1673,19 @@ window.TUK = {};
   const trafBody = new THREE.InstancedMesh(
     boxGeo, new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.4 }), TRAF_N);
   const trafTop = new THREE.InstancedMesh(
-    boxGeo, new THREE.MeshStandardMaterial({ color: 0x5d6c7a, roughness: 0.12, metalness: 0.6 }), TRAF_N);
+    boxGeo, new THREE.MeshStandardMaterial({ color: 0x5a6b7a, roughness: 0.08, metalness: 0.55 }), TRAF_N);
   trafBody.castShadow = true; trafTop.castShadow = true;
   trafBody.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   trafTop.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   T.scene.add(trafBody); T.scene.add(trafTop);
+  const trafRoof = new THREE.InstancedMesh(
+    boxGeo, new THREE.MeshStandardMaterial({ roughness: 0.42, metalness: 0.4 }), TRAF_N);
+  const trafPillar = new THREE.InstancedMesh(
+    boxGeo, new THREE.MeshStandardMaterial({ roughness: 0.42, metalness: 0.4 }), TRAF_N);
+  trafRoof.castShadow = true; trafRoof.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  trafPillar.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  T.scene.add(trafRoof); T.scene.add(trafPillar);
 
-  const trafRoof = new THREE.InstancedMesh(boxGeo, new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.3 }), TRAF_N);
-  trafRoof.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  trafRoof.castShadow = true; T.scene.add(trafRoof);
   const trafWheel = new THREE.InstancedMesh(WHEEL_GEO, new THREE.MeshStandardMaterial({ color: 0x24242a, roughness: 0.9 }), TRAF_N * 4);
   trafWheel.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   T.scene.add(trafWheel);
@@ -1687,9 +1698,11 @@ window.TUK = {};
     });
     cTmp.setHex(CARS[Math.floor(rnd() * CARS.length)]);
     trafBody.setColorAt(i, cTmp);
-    trafRoof.setColorAt(i, cTmp);
+    trafRoof.setColorAt(i, cTmp); trafPillar.setColorAt(i, cTmp);
   }
   if (trafBody.instanceColor) trafBody.instanceColor.needsUpdate = true;
+  if (trafRoof.instanceColor) trafRoof.instanceColor.needsUpdate = true;
+  if (trafPillar.instanceColor) trafPillar.instanceColor.needsUpdate = true;
 
   /* ---------------- per-frame update ---------------- */
   const TRACK = T.TRACK_LEN || 300;
@@ -1731,23 +1744,26 @@ window.TUK = {};
       const x = a.p.x + a.n.x * off, z = a.p.z + a.n.z * off;
       const yaw = Math.atan2(-a.tg.x, -a.tg.z) + (v.lane > 0 ? 0 : Math.PI);
       v.x = x; v.z = z; v.yaw = yaw;
-      dummy.position.set(x, 0.62, z); dummy.rotation.set(0, yaw, 0); dummy.scale.set(1.78, 0.62, 3.9);
+      dummy.position.set(x, 0.60, z); dummy.rotation.set(0, yaw, 0); dummy.scale.set(1.72, 0.66, 3.6);
       dummy.updateMatrix(); trafBody.setMatrixAt(i, dummy.matrix);
-      dummy.position.set(x, 1.16, z); dummy.scale.set(1.62, 0.5, 1.9);
+      dummy.position.set(x, 1.26, z); dummy.scale.set(1.50, 0.72, 1.96);
       dummy.updateMatrix(); trafTop.setMatrixAt(i, dummy.matrix);
-      dummy.position.set(x, 1.44, z); dummy.scale.set(1.56, 0.1, 1.72);
+      dummy.position.set(x, 1.65, z); dummy.scale.set(1.62, 0.14, 2.08);
       dummy.updateMatrix(); trafRoof.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(x, 1.26, z); dummy.scale.set(1.54, 0.72, 0.09);
+      dummy.updateMatrix(); trafPillar.setMatrixAt(i, dummy.matrix);
       for (let q = 0; q < 4; q++) {
-        const sx = q < 2 ? -0.86 : 0.86, sz = q % 2 ? -1.28 : 1.28;
+        const sx = q < 2 ? -0.87 : 0.87, sz = q % 2 ? -1.18 : 1.18;
         dummy.position.set(x + Math.cos(yaw) * sx + Math.sin(yaw) * sz, 0.34, z - Math.sin(yaw) * sx + Math.cos(yaw) * sz);
         dummy.rotation.set(0, yaw, Math.PI / 2); dummy.scale.set(1, 1, 1);
         dummy.updateMatrix(); trafWheel.setMatrixAt(i * 4 + q, dummy.matrix);
       }
     }
     trafWheel.instanceMatrix.needsUpdate = true;
-    trafRoof.instanceMatrix.needsUpdate = true;
     trafBody.instanceMatrix.needsUpdate = true;
     trafTop.instanceMatrix.needsUpdate = true;
+    trafRoof.instanceMatrix.needsUpdate = true;
+    trafPillar.instanceMatrix.needsUpdate = true;
   };
 })();
 
