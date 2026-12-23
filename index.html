@@ -393,9 +393,9 @@ window.TUK = {};
   }
   function sidewalkTex() {
     const [c, x] = cvs(256, 256);
-    x.fillStyle = "#d9cdb4"; x.fillRect(0, 0, 256, 256);
+    x.fillStyle = "#c3b69b"; x.fillRect(0, 0, 256, 256);
     for (let r = 0; r < 4; r++) for (let q = 0; q < 4; q++) {
-      x.fillStyle = "rgba(255,255,255," + (0.05 + Math.random() * 0.12) + ")";
+      x.fillStyle = "rgba(255,255,255," + (0.02 + Math.random() * 0.07) + ")";
       x.fillRect(q * 64 + 2, r * 64 + 2, 60, 60);
       x.strokeStyle = "rgba(120,108,90,0.55)"; x.lineWidth = 2;
       x.strokeRect(q * 64 + 1, r * 64 + 1, 62, 62);
