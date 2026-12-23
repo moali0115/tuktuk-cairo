@@ -407,7 +407,9 @@ window.TUK = {};
   T.texKerb = stripeTex("#e8e0cc", "#cf3b2f");
   T.texWalk = sidewalkTex();
 
-  function facadeTex(base, seed, shop) {
+  function facadeTex(base, seed, shop, style) {
+    style = style || 0;
+    const COLS = [3, 2, 4, 3][style % 4], ROWS = [4, 5, 4, 3][style % 4];
     const [c, x] = cvs(256, 512);
     const r = mulberry(seed);
     x.fillStyle = base; x.fillRect(0, 0, 256, 512);
@@ -418,10 +420,14 @@ window.TUK = {};
     // horizontal floor bands
     x.fillStyle = "rgba(255,255,255,0.13)";
     for (let f = 0; f < 5; f++) x.fillRect(0, 16 + f * 88, 256, 3);
+    if (style % 4 === 1) { x.fillStyle = 'rgba(120,96,70,0.18)'; for (let f = 0; f < 4; f++) x.fillRect(0, 20 + f * 120, 256, 10); }
+    if (style % 4 === 3) { x.fillStyle = 'rgba(255,255,255,0.10)'; for (let f = 0; f < 3; f++) x.fillRect(0, 20 + f * 140, 256, 26); }
     // windows: 3 cols x 4 rows
-    for (let row = 0; row < 4; row++) {
-      for (let col = 0; col < 3; col++) {
-        const wx = 18 + col * 78, wy = 34 + row * 88, ww = 58, wh = 56;
+    const CW = 256 / COLS, RH = 400 / ROWS;
+    for (let row = 0; row < ROWS; row++) {
+      for (let col = 0; col < COLS; col++) {
+        const ww = CW * 0.66, wh = RH * 0.60;
+        const wx = CW * col + (CW - ww) / 2, wy = 26 + RH * row + (RH - wh) * 0.4;
         x.fillStyle = "rgba(90,78,62,0.35)"; x.fillRect(wx - 4, wy - 4, ww + 8, wh + 8);
         const lit = r();
         x.fillStyle = lit > 0.78 ? "#ffd88a" : lit > 0.5 ? "#5d7f92" : "#33424e";
@@ -481,13 +487,24 @@ window.TUK = {};
   }
   const SHOPC = ["#c8392b", "#2f6ea8", "#e0a11c", "#2f8a52", "#7a4a9c"];
   T.facades = [
-    facadeTex("#e7c9a0", 11, SHOPC[0]),
-    facadeTex("#f0b98a", 22, SHOPC[1]),
-    facadeTex("#d9b48f", 33, SHOPC[2]),
-    facadeTex("#cfd8c4", 44, SHOPC[3]),
-    facadeTex("#e8d3a8", 55, SHOPC[4]),
-    facadeTex("#dfb9a2", 66, SHOPC[0])
+    facadeTex("#e7c9a0", 11, SHOPC[0], 0), facadeTex("#f0b98a", 22, SHOPC[1], 1),
+    facadeTex("#d9b48f", 33, SHOPC[2], 2), facadeTex("#cfd8c4", 44, SHOPC[3], 3),
+    facadeTex("#e8d3a8", 55, SHOPC[4], 0), facadeTex("#dfb9a2", 66, SHOPC[0], 1),
+    facadeTex("#e3d7c0", 77, SHOPC[1], 2), facadeTex("#f2d7b6", 88, SHOPC[3], 3),
+    facadeTex("#cbb99a", 99, SHOPC[2], 0), facadeTex("#efe0c8", 111, SHOPC[4], 1),
+    facadeTex("#e6c3a2", 122, SHOPC[3], 2), facadeTex("#d5cdb4", 133, SHOPC[0], 3)
   ];
+  T.stream = [];
+  T.updateWorld = function (dt, cam) {
+    const c = cam || T.camera;
+    const cx = c.position.x, cz = c.position.z;
+    for (let i = 0; i < T.stream.length; i++) {
+      const s2 = T.stream[i], o = s2.o;
+      const dx = o.position.x - cx, dz = o.position.z - cz;
+      const vis = dx * dx + dz * dz < s2.r * s2.r;
+      if (o.visible !== vis) o.visible = vis;
+    }
+  };
 
   function radialTex(inner, outer, size) {
     const [c, x] = cvs(size || 128, size || 128);
@@ -676,28 +693,41 @@ window.TUK = {};
   }
 
   const BUILD_STEP = 0.031;
+  T.kitSlots = [];
+  let bslot = 0;
   for (let side = -1; side <= 1; side += 2) {
     for (let t = 0; t < 1; t += BUILD_STEP * (0.85 + rnd() * 0.4)) {
       const a = T.alongTrack(t % 1);
       const off = CFG.roadHalf + 1.15 + CFG.walkW + 4.2 + rnd() * 1.2;
       const w = 8.5 + rnd() * 5, h = 6.5 + rnd() * 14, d = 7 + rnd() * 3.5;
       const cx = a.p.x + a.n.x * off * side, cz = a.p.z + a.n.z * off * side;
+      bslot++;
       const tex = T.facades[Math.floor(rnd() * T.facades.length)];
       const g = scaleBoxUV(boxGeo.clone(), w / 9.5, h / 12.2);
-      const tints = [0xffffff, 0xf6efe4, 0xefe3d6, 0xe9eef2, 0xf3e8d2];
-      const m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.88, metalness: 0.03, color: tints[Math.floor(rnd() * tints.length)] });
-      const b = new THREE.Mesh(g, m);
-      b.scale.set(w, h, d);
-      b.position.set(cx, h / 2 + 0.2, cz);
-      b.rotation.y = a.ang;
-      b.castShadow = true; b.receiveShadow = true;
-      world3.add(b);
+      const tints = [0xffffff, 0xf6efe4, 0xefe3d6, 0xe9eef2, 0xf3e8d2, 0xe7dcc8, 0xf2e6d0, 0xdfd6c2];
+      const tint = tints[Math.floor(rnd() * tints.length)];
+      const m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.88, metalness: 0.03, color: tint });
+      const lod = new THREE.LOD();
+      const near = new THREE.Mesh(g, m);
+      near.scale.set(w, h, d);
+      near.castShadow = true; near.receiveShadow = true;
+      lod.addLevel(near, 0);
+      const farMat = new THREE.MeshStandardMaterial({ color: tint, roughness: 0.95, metalness: 0.02 });
+      const far = new THREE.Mesh(boxGeo, farMat);
+      far.scale.set(w, h, d);
+      far.castShadow = true; far.receiveShadow = false;
+      lod.addLevel(far, 78);
+      lod.position.set(cx, h / 2 + 0.2, cz);
+      lod.rotation.y = a.ang;
+      world3.add(lod);
+      T.stream.push({ o: lod, r: 145 });
       cols.push({ hx: w / 2, hy: h / 2 + 0.2, hz: d / 2, x: cx, y: h / 2 + 0.2, z: cz, ry: a.ang });
       // parapet
       const par = new THREE.Mesh(boxGeo, new THREE.MeshStandardMaterial({ color: 0xc9b192, roughness: 0.9 }));
       par.scale.set(w + 0.3, 0.7, d + 0.3);
       par.position.set(cx, h + 0.55, cz); par.rotation.y = a.ang;
       par.castShadow = true; world3.add(par);
+      T.stream.push({ o: par, r: 95 });
       // street-facing details
       const face = new THREE.Vector3(-a.n.x * side, 0, -a.n.z * side);
 
@@ -820,20 +850,25 @@ window.TUK = {};
       s.position.set(it.x, it.y, it.z);
       s.scale.set(3.4, 3.4, 1);
       world3.add(s);
+      T.stream.push({ o: s, r: 105 });
     });
     // power wires between consecutive lamps (both sides)
     const wireMat = new THREE.LineBasicMaterial({ color: 0x2a2a30, transparent: true, opacity: 0.65 });
+    const wv = [];
     for (let side = 0; side < 2; side++) {
       const list = [];
       for (let i = side; i < wirePts.length; i += 2) list.push(wirePts[i]);
       for (let i = 0; i < list.length - 1; i++) {
         const a = list[i], b = list[i + 1];
         if (a.distanceTo(b) > 40) continue;
-        const g = new THREE.BufferGeometry().setFromPoints([
-          a, a.clone().lerp(b, 0.5).add(new THREE.Vector3(0, -0.9, 0)), b
-        ]);
-        world3.add(new THREE.Line(g, wireMat));
+        const mid = a.clone().lerp(b, 0.5).add(new THREE.Vector3(0, -0.9, 0));
+        wv.push(a.x, a.y, a.z, mid.x, mid.y, mid.z, mid.x, mid.y, mid.z, b.x, b.y, b.z);
       }
+    }
+    if (wv.length) {
+      const wg = new THREE.BufferGeometry();
+      wg.setAttribute("position", new THREE.Float32BufferAttribute(wv, 3));
+      world3.add(new THREE.LineSegments(wg, wireMat));
     }
   }
 
@@ -1340,6 +1375,158 @@ window.TUK = {};
         lap: 0, prevT: d.t, color: d.color, wheelSpin: 0, lean: 0, bob: 0, phase: i * 1.7
       };
     });
+  };
+})();
+
+/* e-life.js — street life: pedestrians, parked cars, moving traffic.
+   Everything is instanced so the cost stays flat while the street looks busy. */
+(function () {
+  const T = window.TUK;
+  if (!T || !T.alongTrack) return;
+  const CFG = T.CFG, HALF = CFG.roadHalf, WALK = CFG.walkW;
+  const rnd = T.rnd;
+  const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+  const sphereGeo = new THREE.SphereGeometry(0.14, 8, 6);
+
+  const CLOTH = [0xe8e2d4, 0x2f4f7a, 0x8d3b2f, 0x2f6b46, 0x33333a, 0xb98a3f, 0xd9d2c2, 0x6a4a7a, 0x1f6f74];
+  const SKIN = [0xd9a878, 0xc08a5e, 0xa8724a, 0xe0b48c];
+  const CARS = [0xf2efe6, 0xf2efe6, 0xe8e4d8, 0x2b2b31, 0x8f9299, 0xb23a2c, 0x2f5f8a, 0xd9c37a];
+
+  const dummy = new THREE.Object3D();
+
+  /* ---------------- pedestrians ---------------- */
+  const PED_N = 150;
+  const pedBody = new THREE.InstancedMesh(
+    boxGeo, new THREE.MeshStandardMaterial({ roughness: 0.82, metalness: 0.02 }), PED_N);
+  const pedHead = new THREE.InstancedMesh(
+    sphereGeo, new THREE.MeshStandardMaterial({ roughness: 0.75 }), PED_N);
+  pedBody.castShadow = true; pedHead.castShadow = true;
+  pedBody.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  pedHead.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+
+  const peds = [];
+  const cTmp = new THREE.Color();
+  for (let i = 0; i < PED_N; i++) {
+    const side = rnd() > 0.5 ? 1 : -1;
+    const p = {
+      t: rnd(),
+      side: side,
+      off: HALF + 1.15 + WALK * (0.22 + rnd() * 0.5),
+      dir: rnd() > 0.5 ? 1 : -1,
+      spd: 0.55 + rnd() * 0.85,
+      phase: rnd() * 6.28,
+      h: 0.92 + rnd() * 0.16,
+      x: 0, z: 0, yaw: 0
+    };
+    peds.push(p);
+    cTmp.setHex(CLOTH[Math.floor(rnd() * CLOTH.length)]);
+    pedBody.setColorAt(i, cTmp);
+    cTmp.setHex(SKIN[Math.floor(rnd() * SKIN.length)]);
+    pedHead.setColorAt(i, cTmp);
+  }
+  if (pedBody.instanceColor) pedBody.instanceColor.needsUpdate = true;
+  if (pedHead.instanceColor) pedHead.instanceColor.needsUpdate = true;
+  T.scene.add(pedBody); T.scene.add(pedHead);
+
+  /* ---------------- parked cars ---------------- */
+  const PARK_N = 58;
+  const parkBody = new THREE.InstancedMesh(
+    boxGeo, new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.35 }), PARK_N);
+  const parkTop = new THREE.InstancedMesh(
+    boxGeo, new THREE.MeshStandardMaterial({ color: 0x2a2f36, roughness: 0.18, metalness: 0.55 }), PARK_N);
+  parkBody.castShadow = true; parkBody.receiveShadow = true; parkTop.castShadow = true;
+  T.scene.add(parkBody); T.scene.add(parkTop);
+
+  let pi = 0;
+  for (let k = 0; k < PARK_N; k++) {
+    const t = (k / PARK_N) * 0.98 + rnd() * 0.006;
+    const side = k % 2 ? 1 : -1;
+    const a = T.alongTrack(t % 1);
+    const off = (HALF - 1.5) * side;
+    const x = a.p.x + a.n.x * off, z = a.p.z + a.n.z * off;
+    const yaw = Math.atan2(-a.tg.x, -a.tg.z) + (side > 0 ? Math.PI : 0) + (rnd() - 0.5) * 0.08;
+    dummy.position.set(x, 0.62, z); dummy.rotation.set(0, yaw, 0); dummy.scale.set(1.78, 0.62, 3.9);
+    dummy.updateMatrix(); parkBody.setMatrixAt(pi, dummy.matrix);
+    cTmp.setHex(CARS[Math.floor(rnd() * CARS.length)]);
+    parkBody.setColorAt(pi, cTmp);
+    dummy.position.set(x, 1.16, z); dummy.scale.set(1.62, 0.5, 1.9);
+    dummy.updateMatrix(); parkTop.setMatrixAt(pi, dummy.matrix);
+    T.cols.push({ hx: 0.9, hy: 0.72, hz: 2.0, x: x, y: 0.72, z: z, ry: yaw });
+    pi++;
+  }
+  if (parkBody.instanceColor) parkBody.instanceColor.needsUpdate = true;
+  T.scene.add(parkTop);
+
+  /* ---------------- moving traffic ---------------- */
+  const TRAF_N = 12;
+  const trafBody = new THREE.InstancedMesh(
+    boxGeo, new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.4 }), TRAF_N);
+  const trafTop = new THREE.InstancedMesh(
+    boxGeo, new THREE.MeshStandardMaterial({ color: 0x22262c, roughness: 0.16, metalness: 0.6 }), TRAF_N);
+  trafBody.castShadow = true; trafTop.castShadow = true;
+  trafBody.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  trafTop.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  T.scene.add(trafBody); T.scene.add(trafTop);
+
+  const traffic = [];
+  for (let i = 0; i < TRAF_N; i++) {
+    const lane = i % 2 ? 1 : -1;
+    traffic.push({
+      t: rnd(), lane: lane, off: (2.1 + rnd() * 1.2) * lane,
+      spd: 6.5 + rnd() * 6, x: 0, z: 0, yaw: 0
+    });
+    cTmp.setHex(CARS[Math.floor(rnd() * CARS.length)]);
+    trafBody.setColorAt(i, cTmp);
+  }
+  if (trafBody.instanceColor) trafBody.instanceColor.needsUpdate = true;
+
+  /* ---------------- per-frame update ---------------- */
+  const TRACK = T.TRACK_LEN || 300;
+  let acc = 0;
+  T.updateLife = function (dt, cam) {
+    const c = cam || T.camera;
+    const cx = c.position.x, cz = c.position.z;
+    const now = T.state ? T.state.time : 0;
+
+    /* pedestrians walk along the pavement, bobbing */
+    for (let i = 0; i < PED_N; i++) {
+      const p = peds[i];
+      p.t = (p.t + (p.dir * p.spd * dt) / TRACK + 1) % 1;
+      const a = T.alongTrack(p.t);
+      const x = a.p.x + a.n.x * p.off * p.side, z = a.p.z + a.n.z * p.off * p.side;
+      const near = (x - cx) * (x - cx) + (z - cz) * (z - cz) < 95 * 95;
+      if (!near && p.x !== 0) continue;
+      p.x = x; p.z = z;
+      const yaw = Math.atan2(-a.tg.x, -a.tg.z) + (p.dir > 0 ? 0 : Math.PI) + Math.sin(now * 1.3 + p.phase) * 0.12;
+      const step = Math.sin(now * p.spd * 6.2 + p.phase);
+      const bob = Math.abs(step) * 0.055 * p.h;
+      dummy.position.set(x, (0.62 + bob) * p.h + 0.06, z);
+      dummy.rotation.set(0, yaw, Math.sin(now * p.spd * 3.1 + p.phase) * 0.035);
+      dummy.scale.set(0.44, 0.72 * p.h, 0.28);
+      dummy.updateMatrix(); pedBody.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(x, (1.2 + bob) * p.h + 0.06, z);
+      dummy.rotation.set(0, yaw, 0); dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix(); pedHead.setMatrixAt(i, dummy.matrix);
+    }
+    pedBody.instanceMatrix.needsUpdate = true;
+    pedHead.instanceMatrix.needsUpdate = true;
+
+    /* moving traffic */
+    for (let i = 0; i < TRAF_N; i++) {
+      const v = traffic[i];
+      v.t = (v.t + (v.spd * dt) / TRACK * (v.lane > 0 ? 1 : -1) + 1) % 1;
+      const a = T.alongTrack(v.t);
+      const off = v.off * (v.lane > 0 ? 1 : -1);
+      const x = a.p.x + a.n.x * off, z = a.p.z + a.n.z * off;
+      const yaw = Math.atan2(-a.tg.x, -a.tg.z) + (v.lane > 0 ? 0 : Math.PI);
+      v.x = x; v.z = z; v.yaw = yaw;
+      dummy.position.set(x, 0.62, z); dummy.rotation.set(0, yaw, 0); dummy.scale.set(1.78, 0.62, 3.9);
+      dummy.updateMatrix(); trafBody.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(x, 1.16, z); dummy.scale.set(1.62, 0.5, 1.9);
+      dummy.updateMatrix(); trafTop.setMatrixAt(i, dummy.matrix);
+    }
+    trafBody.instanceMatrix.needsUpdate = true;
+    trafTop.instanceMatrix.needsUpdate = true;
   };
 })();
 
@@ -2269,6 +2456,8 @@ window.TUK = {};
       syncPlayer(dt);
       if (T.net && T.net.active) T.net.tick(dt);
       updateCamera(dt, player);
+      if (T.updateWorld) T.updateWorld(dt, T.camera);
+      if (T.updateLife) T.updateLife(dt, T.camera);
       updateParticles(dt);
       updateHud(player);
       T.renderer.render(T.scene, T.camera);
