@@ -246,10 +246,14 @@
   };
 
   V.materials = function () {
+    /* the street scene builds a sky environment map; without it every metal part
+       (rims, bumpers) has nothing to reflect and reads black */
+    const env = (window.TUK && window.TUK.envTex) || null;
+    const m = function (o) { if (env) o.envMap = env; return new T3.MeshStandardMaterial(o); };
     return {
-      paint: new T3.MeshStandardMaterial({ roughness: 0.52, metalness: 0.15 }),
-      detail: new T3.MeshStandardMaterial({ vertexColors: true, roughness: 0.52, metalness: 0.32 }),
-      bright: new T3.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.12 })
+      paint: m({ roughness: 0.52, metalness: 0.15, envMapIntensity: 0.55 }),
+      detail: m({ vertexColors: true, roughness: 0.52, metalness: 0.32, envMapIntensity: 0.5 }),
+      bright: m({ vertexColors: true, roughness: 0.28, metalness: 0.12, envMapIntensity: 0.7 })
     };
   };
 
@@ -284,6 +288,7 @@
         const m = new T3.InstancedMesh(b[k], mats[k], counts[t]);
         m.castShadow = k !== 'bright';
         m.receiveShadow = true;
+        if (opts.dynamic) m.instanceMatrix.setUsage(T3.DynamicDrawUsage);
         m.count = 0;
         m.frustumCulled = false;
         rig.group.add(m);
@@ -298,12 +303,19 @@
     rimG.rotateX(Math.PI / 2);
     const hubG = new T3.CylinderGeometry(0.21, 0.21, 1.08, 10, 1);
     hubG.rotateX(Math.PI / 2);
-    rig.tyre = new T3.InstancedMesh(tyreG, new T3.MeshStandardMaterial({ color: C.tyre, roughness: 0.85 }), total * 4);
-    rig.rim = new T3.InstancedMesh(rimG, new T3.MeshStandardMaterial({ color: C.rim, roughness: 0.4, metalness: 0.6 }), total * 4);
-    rig.hub = new T3.InstancedMesh(hubG, new T3.MeshStandardMaterial({ color: 0x3f4348, roughness: 0.55, metalness: 0.4 }), total * 4);
+    const envT = (window.TUK && window.TUK.envTex) || null;
+    const wm = function (o) { if (envT) o.envMap = envT; return new T3.MeshStandardMaterial(o); };
+    rig.tyre = new T3.InstancedMesh(tyreG, wm({ color: C.tyre, roughness: 0.85, metalness: 0.0, envMapIntensity: 0.25 }), total * 4);
+    rig.rim = new T3.InstancedMesh(rimG, wm({ color: C.rim, roughness: 0.34, metalness: 0.55, envMapIntensity: 1.15 }), total * 4);
+    rig.hub = new T3.InstancedMesh(hubG, wm({ color: 0x565b61, roughness: 0.5, metalness: 0.35, envMapIntensity: 0.8 }), total * 4);
     rig.tyre.count = 0; rig.rim.count = 0; rig.hub.count = 0;
     rig.tyre.frustumCulled = false; rig.rim.frustumCulled = false; rig.hub.frustumCulled = false;
     rig.tyre.castShadow = false; rig.rim.castShadow = false; rig.hub.castShadow = false;
+    if (opts.dynamic) {
+      rig.tyre.instanceMatrix.setUsage(T3.DynamicDrawUsage);
+      rig.rim.instanceMatrix.setUsage(T3.DynamicDrawUsage);
+      rig.hub.instanceMatrix.setUsage(T3.DynamicDrawUsage);
+    }
     rig.group.add(rig.tyre); rig.group.add(rig.rim); rig.group.add(rig.hub);
     const footG = new T3.PlaneGeometry(1, 1);
     footG.rotateX(-Math.PI / 2);
@@ -312,6 +324,7 @@
     }), total);
     rig.foot.count = 0;
     rig.foot.frustumCulled = false;
+    if (opts.dynamic) rig.foot.instanceMatrix.setUsage(T3.DynamicDrawUsage);
     rig.group.add(rig.foot);
     rig.footSlot = 0;
     rig.wheelSlot = 0;
@@ -319,51 +332,81 @@
     const dummy = new T3.Object3D();
     const col = new T3.Color();
 
-    rig.add = function (type, x, y, z, yaw, colorHex) {
-      const set = rig.buckets[type];
-      if (!set) return;
-      const i = rig.slots[type]++;
-      dummy.position.set(x, y, z);
+    /* write one vehicle's matrices into its slots; length runs along local +X */
+    function write(h, x, z, yaw) {
+      const set = rig.buckets[h.type], b = V.build(h.type), yy = h.y || 0;
+      dummy.position.set(x, yy, z);
       dummy.rotation.set(0, yaw, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
-      set.paint.setMatrixAt(i, dummy.matrix);
-      set.detail.setMatrixAt(i, dummy.matrix);
-      set.bright.setMatrixAt(i, dummy.matrix);
-      col.setHex(colorHex);
-      set.paint.setColorAt(i, col);
-      set.paint.count = i + 1;
-      set.detail.count = i + 1;
-      set.bright.count = i + 1;
-      /* footprint shadow under the car */
-      const bb = V.build(type);
-      dummy.position.set(x, 0.014, z);
-      dummy.rotation.set(0, yaw, 0);
-      dummy.scale.set(bb.L * 1.12, 1, bb.W * 1.34);
+      set.paint.setMatrixAt(h.i, dummy.matrix);
+      set.detail.setMatrixAt(h.i, dummy.matrix);
+      set.bright.setMatrixAt(h.i, dummy.matrix);
+      /* footprint shadow under the car, sized to its own length and width */
+      dummy.position.set(x, 0.014 + yy, z);
+      dummy.scale.set(b.L * 1.12, 1, b.W * 1.34);
       dummy.updateMatrix();
-      rig.foot.setMatrixAt(rig.footSlot++, dummy.matrix);
-      rig.foot.count = rig.footSlot;
-      /* wheels */
-      const b = bb;
+      rig.foot.setMatrixAt(h.foot, dummy.matrix);
+      /* exactly four wheels, one per corner */
       for (let k = 0; k < b.axles.length; k++) {
-        for (let s = -1; s <= 1; s += 2) {
+        for (let s = -1, j = 0; s <= 1; s += 2, j++) {
           const lx = b.axles[k], lz = s * b.wz;
-          const wx = x + Math.cos(yaw) * lx + Math.sin(yaw) * lz;
-          const wz = z - Math.sin(yaw) * lx + Math.cos(yaw) * lz;
-          dummy.position.set(wx, b.R, wz);
+          dummy.position.set(
+            x + Math.cos(yaw) * lx + Math.sin(yaw) * lz,
+            b.R + yy,
+            z - Math.sin(yaw) * lx + Math.cos(yaw) * lz);
           dummy.rotation.set(0, yaw, 0);
           dummy.scale.set(b.R, b.R, 0.22);
           dummy.updateMatrix();
-          rig.tyre.setMatrixAt(rig.wheelSlot, dummy.matrix);
-          rig.rim.setMatrixAt(rig.wheelSlot, dummy.matrix);
-          rig.hub.setMatrixAt(rig.wheelSlot, dummy.matrix);
-          rig.wheelSlot++;
+          const w = h.wheelBase + k * 2 + j;
+          rig.tyre.setMatrixAt(w, dummy.matrix);
+          rig.rim.setMatrixAt(w, dummy.matrix);
+          rig.hub.setMatrixAt(w, dummy.matrix);
         }
       }
+    }
+
+    rig.add = function (type, x, y, z, yaw, colorHex) {
+      const set = rig.buckets[type];
+      if (!set) return null;
+      const h = {
+        type: type, y: y || 0, x: x, z: z, yaw: yaw,
+        i: rig.slots[type]++, foot: rig.footSlot++, wheelBase: rig.wheelSlot
+      };
+      rig.wheelSlot += 4;
+      col.setHex(colorHex);
+      set.paint.setColorAt(h.i, col);
+      set.paint.count = h.i + 1;
+      set.detail.count = h.i + 1;
+      set.bright.count = h.i + 1;
+      rig.foot.count = rig.footSlot;
       rig.tyre.count = rig.wheelSlot;
       rig.rim.count = rig.wheelSlot;
       rig.hub.count = rig.wheelSlot;
-      return i;
+      write(h, x, z, yaw);
+      return h;
+    };
+
+    /* move a vehicle added earlier (used for the moving traffic) */
+    rig.pose = function (h, x, z, yaw) {
+      if (!h) return;
+      h.x = x; h.z = z; h.yaw = yaw;
+      write(h, x, z, yaw);
+    };
+
+    /* push this frame's matrices to the GPU */
+    rig.flush = function () {
+      V.types.forEach(function (t) {
+        const set = rig.buckets[t];
+        if (!set) return;
+        set.paint.instanceMatrix.needsUpdate = true;
+        set.detail.instanceMatrix.needsUpdate = true;
+        set.bright.instanceMatrix.needsUpdate = true;
+      });
+      rig.tyre.instanceMatrix.needsUpdate = true;
+      rig.rim.instanceMatrix.needsUpdate = true;
+      rig.hub.instanceMatrix.needsUpdate = true;
+      rig.foot.instanceMatrix.needsUpdate = true;
     };
 
     rig.finish = function () {
@@ -371,14 +414,10 @@
         const set = rig.buckets[t];
         if (!set) return;
         ['paint', 'detail', 'bright'].forEach(function (k) {
-          set[k].instanceMatrix.needsUpdate = true;
           if (set[k].instanceColor) set[k].instanceColor.needsUpdate = true;
         });
       });
-      rig.tyre.instanceMatrix.needsUpdate = true;
-      rig.rim.instanceMatrix.needsUpdate = true;
-      rig.hub.instanceMatrix.needsUpdate = true;
-      rig.foot.instanceMatrix.needsUpdate = true;
+      rig.flush();
     };
     return rig;
   };
