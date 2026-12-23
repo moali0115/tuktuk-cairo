@@ -866,11 +866,11 @@ window.TUK = {};
     heads.forEach((it, i) => { o.position.set(it.x, it.y, it.z); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrix(); hm.setMatrixAt(i, o.matrix); });
     world3.add(hm);
     // glow sprites
-    const glowMat = new THREE.SpriteMaterial({ map: T.texGlow, color: 0xffe6b0, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false });
+    const glowMat = new THREE.SpriteMaterial({ map: T.texGlow, color: 0xffe6b0, transparent: true, opacity: 0.26, blending: THREE.AdditiveBlending, depthWrite: false });
     heads.forEach((it) => {
       const s = new THREE.Sprite(glowMat);
       s.position.set(it.x, it.y, it.z);
-      s.scale.set(2.4, 2.4, 1);
+      s.scale.set(1.7, 1.7, 1);
       world3.add(s);
       T.stream.push({ o: s, r: 105 });
     });
@@ -1065,7 +1065,7 @@ window.TUK = {};
     ];
     const roofSpots = [];
     rings.forEach((R, ri) => {
-      const im = new THREE.InstancedMesh(boxGeo, new THREE.MeshLambertMaterial({ color: R.col }), R.n);
+      const im = new THREE.InstancedMesh(boxGeo, new THREE.MeshLambertMaterial({ color: R.col, map: T.farMats[0].map }), R.n);
       im.frustumCulled = false;
       for (let i = 0; i < R.n; i++) {
         const a = (i / R.n) * Math.PI * 2 + (rnd() - 0.5) * 0.03;
