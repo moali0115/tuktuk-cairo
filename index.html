@@ -291,41 +291,39 @@ window.TUK = {};
   const camera = new THREE.PerspectiveCamera(62, 16 / 9, 0.3, 900);
   T.scene = scene; T.camera = camera;
 
-  /* ---------- cumulus atlas (baked once at load) ---------- */
-  T.texClouds = (function () {
-    const TW = 512, TH = 256, AW = TW * 2, AH = TH * 2;
-    const cv = document.createElement("canvas"); cv.width = AW; cv.height = AH;
-    const ctx = cv.getContext("2d");
-    const mask = document.createElement("canvas"); mask.width = TW; mask.height = TH;
-    const mctx = mask.getContext("2d");
-    const img = ctx.createImageData(AW, AH);
-    const data = img.data;
+  /* ---------- cumulus textures (baked once at load) ---------- */
+  T.cloudTextures = (function () {
+    const TW = 512, TH = 256;
+    const out = [];
     for (let tile = 0; tile < 4; tile++) {
-      const ox = (tile % 2) * TW, oy = Math.floor(tile / 2) * TH;
-      mctx.clearRect(0, 0, TW, TH);
-      mctx.fillStyle = "#fff";
-      const cx = TW * 0.5, base = TH * 0.74;
+      const cv = document.createElement("canvas"); cv.width = TW; cv.height = TH;
+      const ctx = cv.getContext("2d");
+      ctx.clearRect(0, 0, TW, TH);
+      ctx.fillStyle = "#fff";
+      const cx = TW * 0.5, base = TH * 0.80;
       for (let i = 0; i < 34; i++) {
         const u = Math.random();
         const px = cx + (u - 0.5) * TW * 0.80 * (0.45 + 0.55 * Math.random());
         const hump = Math.sin(Math.PI * (0.12 + 0.76 * u));
         const r = TH * 0.085 + TH * 0.17 * hump * (0.55 + 0.45 * Math.random());
         const py = base - r * (0.25 + 1.05 * Math.random()) * (0.35 + 0.95 * hump);
-        mctx.beginPath(); mctx.arc(px, py, r, 0, 6.2832); mctx.fill();
+        ctx.beginPath(); ctx.arc(px, py, r, 0, 6.2832); ctx.fill();
       }
       for (let i = 0; i < 10; i++) {
         const px = cx + (Math.random() - 0.5) * TW * 0.55;
-        const py = base - TH * (0.26 + Math.random() * 0.16);
+        const py = base - TH * (0.30 + Math.random() * 0.18);
         const r = TH * (0.045 + Math.random() * 0.045);
-        mctx.beginPath(); mctx.arc(px, py, r, 0, 6.2832); mctx.fill();
+        ctx.beginPath(); ctx.arc(px, py, r, 0, 6.2832); ctx.fill();
       }
-      mctx.clearRect(0, base, TW, TH - base);
-      const src = mctx.getImageData(0, 0, TW, TH).data;
+      ctx.clearRect(0, base, TW, TH - base);
+      const src = ctx.getImageData(0, 0, TW, TH).data;
       let top = TH, bot = 0;
       for (let y = 0; y < TH; y++) for (let xx = 0; xx < TW; xx++) {
         if (src[(y * TW + xx) * 4 + 3] > 24) { if (y < top) top = y; if (y > bot) bot = y; }
       }
       const span = Math.max(1, bot - top);
+      const img = ctx.createImageData(TW, TH);
+      const data = img.data;
       for (let y = 0; y < TH; y++) {
         for (let xx = 0; xx < TW; xx++) {
           const si = (y * TW + xx) * 4;
@@ -337,21 +335,21 @@ window.TUK = {};
           let g = 0.64 + 0.30 * Math.pow(up, 0.8) + 0.06 * (wob - 0.5);
           if (r > 0.93) r = 0.93;
           if (g > 0.94) g = 0.94;
-          const di = ((oy + y) * AW + ox + xx) * 4;
+          const di = (y * TW + xx) * 4;
           data[di] = Math.round(r * 255);
           data[di + 1] = Math.round(g * 255);
           data[di + 2] = Math.round((g - 0.015) * 255);
           data[di + 3] = a;
         }
       }
+      ctx.putImageData(img, 0, 0);
+      const t = new THREE.CanvasTexture(cv);
+      if ("colorSpace" in t) t.colorSpace = THREE.SRGBColorSpace;
+      t.generateMipmaps = false;
+      t.minFilter = THREE.LinearFilter;
+      out.push(t);
     }
-    ctx.putImageData(img, 0, 0);
-    const t = new THREE.CanvasTexture(cv);
-    if ("colorSpace" in t) t.colorSpace = THREE.SRGBColorSpace;
-    t.generateMipmaps = false;
-    t.minFilter = THREE.LinearFilter;
-    t.magFilter = THREE.LinearFilter;
-    return t;
+    return out;
   })();
 
   /* ---------- sky ---------- */
@@ -364,22 +362,14 @@ window.TUK = {};
     mid: { value: new THREE.Color(0x8fbde3) },
     bot: { value: new THREE.Color(0xe4d2b6) },
     sun: { value: SUN_DIR.clone() },
-    sunCol: { value: new THREE.Color(0xfff3d8) },
-    uClouds: { value: T.texClouds }
+    sunCol: { value: new THREE.Color(0xfff3d8) }
   };
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyUniforms,
     vertexShader: "varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
     fragmentShader: [
-      "uniform vec3 top; uniform vec3 mid; uniform vec3 bot; uniform vec3 sun; uniform vec3 sunCol; uniform sampler2D uClouds;",
+      "uniform vec3 top; uniform vec3 mid; uniform vec3 bot; uniform vec3 sun; uniform vec3 sunCol;",
       "varying vec3 vP;",
-      "float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453123); }",
-      "vec4 cloudAt(vec2 uv){",
-      "  vec2 cell = floor(uv), f = fract(uv);",
-      "  float k = floor(hash(cell) * 4.0);",
-      "  vec2 org = vec2(mod(k, 2.0) * 0.5, floor(k * 0.5) * 0.5);",
-      "  return texture2D(uClouds, org + vec2(0.014) + f * 0.472);",
-      "}",
       "void main(){",
       "  vec3 d = normalize(vP);",
       "  float h = clamp(d.y, -1.0, 1.0);",
@@ -393,20 +383,6 @@ window.TUK = {};
       "  float sunAz = pow(max(dot(normalize(vec3(d.x, 0.0, d.z)), normalize(vec3(sun.x, 0.0, sun.z))), 0.0), 2.0);",
       "  c = mix(c, bot * 1.05, hz * (0.30 + 0.42*sunAz));",
       "  c += sunCol * hz * sunAz * 0.14;",
-      "  if (h > 0.002) {",
-      "    float az = atan(d.z, d.x) * 0.15915494 + 0.5;",
-      "    float el = clamp(h, 0.0, 1.0);",
-      "    float fade = smoothstep(0.003, 0.05, h);",
-      "    float jF = (hash(vec2(floor(az * 30.0), 3.0)) - 0.5) * 0.9;",
-      "    vec4 far = cloudAt(vec2(az * 30.0, pow(el, 0.92) * 5.0 + 0.58 + jF));",
-      "    vec3 farCol = mix(far.rgb, bot * 1.02, hz * 0.62);",
-      "    c = mix(c, farCol, far.a * 0.45 * fade);",
-      "    float jN = (hash(vec2(floor(az * 21.0), 7.0)) - 0.5) * 0.75;",
-      "    vec4 near = cloudAt(vec2(az * 21.0 + 0.37, pow(el, 0.92) * 3.1 + 0.04 + jN));",
-      "    vec3 nearCol = mix(near.rgb, bot * 1.04, hz * 0.40);",
-      "    nearCol += sunCol * pow(s, 7.0) * 0.14;",
-      "    c = mix(c, nearCol, near.a * 0.94 * fade);",
-      "  }",
       "  gl_FragColor = vec4(c, 1.0);",
       "}"
     ].join("\n")
@@ -414,11 +390,54 @@ window.TUK = {};
   const skyMesh = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 20), skyMat);
   scene.add(skyMesh);
 
+  /* clouds are individual billboards on the dome, placed by hand: a few big,
+     the rest small and distant, each a different texture, some mirrored. */
+  const cloudGroup = new THREE.Group();
+  (function () {
+    const R = 555;
+    const defs = [
+      [ 24, 22.0, 11.0, 0, 0.96, 0],
+      [ 96, 13.0,  8.5, 1, 0.90, 1],
+      [152, 27.0, 10.0, 2, 0.93, 0],
+      [214,  8.0,  5.6, 3, 0.78, 1],
+      [268, 17.0,  7.5, 1, 0.88, 0],
+      [316,  6.0,  4.2, 0, 0.66, 1],
+      [344, 31.0,  6.5, 2, 0.84, 0],
+      [ 58, 41.0,  3.6, 3, 0.72, 1],
+      [118, 47.0,  3.0, 0, 0.66, 0],
+      [176, 37.0,  3.0, 1, 0.60, 1],
+      [ 10, 12.0,  3.4, 2, 0.56, 0],
+      [232, 34.0,  3.0, 3, 0.58, 1]
+    ];
+    defs.forEach(function (d, k) {
+      const az = d[0] * Math.PI / 180, el = d[1] * Math.PI / 180, half = d[2] * Math.PI / 180;
+      const w = 2 * R * Math.tan(half), h = w * 0.5;
+      const col = d[1] < 9 ? new THREE.Color(0xf2e6d2) : new THREE.Color(0xffffff);
+      const mat = new THREE.MeshBasicMaterial({
+        map: T.cloudTextures[d[3]], color: col, transparent: true, opacity: d[4],
+        depthWrite: false, fog: false, side: THREE.DoubleSide
+      });
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+      const r = R * Math.cos(el);
+      mesh.position.set(r * Math.cos(az), R * Math.sin(el), r * Math.sin(az));
+      mesh.lookAt(0, 0, 0);
+      mesh.rotateZ((d[5] ? -1 : 1) * (0.02 + 0.05 * ((k * 37) % 7) / 7));
+      if (d[5]) mesh.scale.x = -1;
+      mesh.renderOrder = 2;
+      cloudGroup.add(mesh);
+    });
+  })();
+  scene.add(cloudGroup);
+  T.cloudGroup = cloudGroup;
+
   /* environment reflections from the sky */
   {
     const envScene = new THREE.Scene();
     const s2 = new THREE.Mesh(new THREE.SphereGeometry(50, 24, 16), skyMat);
     envScene.add(s2);
+    const cg = cloudGroup.clone(true);
+    cg.scale.setScalar(0.09);
+    envScene.add(cg);
     const pm = new THREE.PMREMGenerator(renderer);
     pm.compileEquirectangularShader();
     T.envTex = pm.fromScene(envScene, 0, 0.1, 200).texture;
