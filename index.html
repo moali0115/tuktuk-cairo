@@ -1052,6 +1052,92 @@ window.TUK = {};
     }
   }
 
+
+  /* ---------- distant skyline: layered far city so the horizon is never bare ---------- */
+  (function distantCity() {
+    const CX = 26, CZ = -70;
+    const m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), eu = new THREE.Euler();
+    const vp = new THREE.Vector3(), vs = new THREE.Vector3();
+    const rings = [
+      { r: 178, n: 86, h: [10, 25], w: [9, 17], d: [9, 16], col: 0xd6ccb8 },
+      { r: 268, n: 98, h: [13, 36], w: [11, 22], d: [11, 20], col: 0xcdc2ae },
+      { r: 372, n: 110, h: [18, 58], w: [14, 30], d: [14, 26], col: 0xc2b7a3 }
+    ];
+    const roofSpots = [];
+    rings.forEach((R, ri) => {
+      const im = new THREE.InstancedMesh(boxGeo, new THREE.MeshLambertMaterial({ color: R.col }), R.n);
+      im.frustumCulled = false;
+      for (let i = 0; i < R.n; i++) {
+        const a = (i / R.n) * Math.PI * 2 + (rnd() - 0.5) * 0.03;
+        const rad = R.r + (rnd() - 0.5) * 30;
+        const w = R.w[0] + rnd() * (R.w[1] - R.w[0]);
+        const d = R.d[0] + rnd() * (R.d[1] - R.d[0]);
+        let h = R.h[0] + rnd() * (R.h[1] - R.h[0]);
+        if (rnd() < 0.07) h *= 1.8;
+        const x = CX + Math.cos(a) * rad, z = CZ + Math.sin(a) * rad;
+        eu.set(0, -a + Math.PI / 2 + (rnd() - 0.5) * 0.3, 0); qt.setFromEuler(eu);
+        m4.compose(vp.set(x, h / 2, z), qt, vs.set(w, h, d));
+        im.setMatrixAt(i, m4);
+        if (ri === 0 && rnd() < 0.75) roofSpots.push([x, h, z, w, d]);
+      }
+      im.instanceMatrix.needsUpdate = true;
+      world3.add(im);
+    });
+
+    /* rooftop clutter on the nearest skyline ring: water tanks, dishes, stair bulkheads */
+    const tankT = [], dishT = [], bulkT = [];
+    roofSpots.forEach(([x, h, z, w, d]) => {
+      const nT = rnd() < 0.55 ? 1 + Math.floor(rnd() * 3) : 0;
+      for (let k = 0; k < nT; k++) {
+        const ox = (rnd() - 0.5) * w * 0.6, oz = (rnd() - 0.5) * d * 0.6;
+        tankT.push([x + ox, h + 0.95, z + oz, 0.8 + rnd() * 0.6]);
+      }
+      if (rnd() < 0.4) {
+        dishT.push([x + (rnd() - 0.5) * w * 0.5, h + 0.9, z + (rnd() - 0.5) * d * 0.5, 0.8 + rnd() * 0.7, rnd() * 0.5]);
+      }
+      if (rnd() < 0.35) bulkT.push([x, h + 1.3, z, 2.4 + rnd() * 2.2, 2.6, 2.4 + rnd() * 1.8]);
+    });
+    function fillIM(geo, mat, arr, fn) {
+      if (!arr.length) return;
+      const im = new THREE.InstancedMesh(geo, mat, arr.length);
+      im.frustumCulled = false;
+      arr.forEach((it, i) => { fn(it, i); im.setMatrixAt(i, m4); });
+      im.instanceMatrix.needsUpdate = true;
+      world3.add(im);
+    }
+    fillIM(new THREE.CylinderGeometry(0.95, 0.95, 1.9, 7), new THREE.MeshLambertMaterial({ color: 0x3d3d42 }), tankT,
+      (t) => { eu.set(0, rnd() * 3, 0); qt.setFromEuler(eu); m4.compose(vp.set(t[0], t[1], t[2]), qt, vs.set(t[3], 1, t[3])); });
+    fillIM(new THREE.SphereGeometry(0.85, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.42), new THREE.MeshLambertMaterial({ color: 0xe8e4da, side: THREE.DoubleSide }), dishT,
+      (t) => { eu.set(-0.9 - t[4], rnd() * 3, 0); qt.setFromEuler(eu); m4.compose(vp.set(t[0], t[1], t[2]), qt, vs.set(t[3], t[3], t[3])); });
+    fillIM(boxGeo, new THREE.MeshLambertMaterial({ color: 0xc6bba5 }), bulkT,
+      (t) => { eu.set(0, rnd() * 3, 0); qt.setFromEuler(eu); m4.compose(vp.set(t[0], t[1], t[2]), qt, vs.set(t[3], t[4], t[5])); });
+
+    /* distant minarets + domes + a few towers */
+    const minT = [], domeT = [], towerT = [];
+    for (let i = 0; i < 18; i++) {
+      const a = rnd() * Math.PI * 2, rad = 200 + rnd() * 175;
+      minT.push([CX + Math.cos(a) * rad, CZ + Math.sin(a) * rad, 0.9 + rnd() * 0.7]);
+    }
+    for (let i = 0; i < 10; i++) {
+      const a = rnd() * Math.PI * 2, rad = 210 + rnd() * 160;
+      domeT.push([CX + Math.cos(a) * rad, CZ + Math.sin(a) * rad, 0.9 + rnd() * 0.8]);
+    }
+    for (let i = 0; i < 6; i++) {
+      const a = rnd() * Math.PI * 2, rad = 300 + rnd() * 110;
+      towerT.push([CX + Math.cos(a) * rad, CZ + Math.sin(a) * rad, 62 + rnd() * 36, 12 + rnd() * 8]);
+    }
+    fillIM(new THREE.CylinderGeometry(1.0, 1.5, 20, 8), new THREE.MeshLambertMaterial({ color: 0xe3d0a6 }), minT,
+      (t) => { eu.set(0, rnd() * 3, 0); qt.setFromEuler(eu); m4.compose(vp.set(t[0], 10 * t[2], t[1]), qt, vs.set(t[2], t[2], t[2])); });
+    fillIM(new THREE.ConeGeometry(1.6, 4.6, 8), new THREE.MeshLambertMaterial({ color: 0x7fb99b }), minT,
+      (t) => { eu.set(0, rnd() * 3, 0); qt.setFromEuler(eu); m4.compose(vp.set(t[0], 22.3 * t[2], t[1]), qt, vs.set(t[2], t[2], t[2])); });
+    fillIM(new THREE.SphereGeometry(6, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xbfe0cf }), domeT,
+      (t) => { eu.set(0, rnd() * 3, 0); qt.setFromEuler(eu); m4.compose(vp.set(t[0], 0.4, t[1]), qt, vs.set(t[2], t[2] * 0.85, t[2])); });
+    fillIM(boxGeo, new THREE.MeshLambertMaterial({ color: 0xcbbfab }), towerT,
+      (t) => { eu.set(0, rnd() * 3, 0); qt.setFromEuler(eu); m4.compose(vp.set(t[0], t[2] / 2, t[1]), qt, vs.set(t[3], t[2], t[3])); });
+
+    T.farCity = true;
+  })();
+
   T.world3 = world3;
 })();
 
