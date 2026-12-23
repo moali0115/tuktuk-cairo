@@ -866,7 +866,7 @@ window.TUK = {};
     heads.forEach((it, i) => { o.position.set(it.x, it.y, it.z); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrix(); hm.setMatrixAt(i, o.matrix); });
     world3.add(hm);
     // glow sprites
-    const glowMat = new THREE.SpriteMaterial({ map: T.texGlow, color: 0xffe6b0, transparent: true, opacity: 0.26, blending: THREE.AdditiveBlending, depthWrite: false });
+    const glowMat = new THREE.SpriteMaterial({ map: T.texGlow, color: 0xffe6b0, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false });
     heads.forEach((it) => {
       const s = new THREE.Sprite(glowMat);
       s.position.set(it.x, it.y, it.z);
@@ -1059,9 +1059,9 @@ window.TUK = {};
     const m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), eu = new THREE.Euler();
     const vp = new THREE.Vector3(), vs = new THREE.Vector3();
     const rings = [
-      { r: 178, n: 86, h: [10, 25], w: [9, 17], d: [9, 16], col: 0xd6ccb8 },
-      { r: 268, n: 98, h: [13, 36], w: [11, 22], d: [11, 20], col: 0xcdc2ae },
-      { r: 372, n: 110, h: [18, 58], w: [14, 30], d: [14, 26], col: 0xc2b7a3 }
+      { r: 176, n: 124, h: [16, 34], w: [10, 19], d: [10, 17], col: 0xd6ccb8 },
+      { r: 266, n: 138, h: [24, 52], w: [13, 24], d: [13, 22], col: 0xcdc2ae },
+      { r: 368, n: 150, h: [34, 82], w: [16, 32], d: [16, 28], col: 0xc2b7a3 }
     ];
     const roofSpots = [];
     rings.forEach((R, ri) => {
