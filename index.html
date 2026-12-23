@@ -1019,12 +1019,12 @@ window.TUK = {};
 
   /* clouds */
   {
-    const m = new THREE.SpriteMaterial({ map: T.texCloud, transparent: true, opacity: 0.85, depthWrite: false, fog: false });
+    const m = new THREE.SpriteMaterial({ map: T.texCloud, transparent: true, opacity: 0.42, depthWrite: false, fog: false });
     for (let i = 0; i < 9; i++) {
       const s = new THREE.Sprite(m);
-      const ang = rnd() * Math.PI * 2, r = 240 + rnd() * 200;
-      s.position.set(Math.cos(ang) * r, 70 + rnd() * 60, Math.sin(ang) * r - 60);
-      const k = 60 + rnd() * 70;
+      const ang = rnd() * Math.PI * 2, r = 430 + rnd() * 180;
+      s.position.set(Math.cos(ang) * r, 150 + rnd() * 70, Math.sin(ang) * r - 60);
+      const k = 70 + rnd() * 70;
       s.scale.set(k, k * 0.45, 1);
       scene.add(s);
     }
