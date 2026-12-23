@@ -843,8 +843,10 @@ window.TUK = {};
     poleGeo.translate(0, 2.8, 0);
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x3a3a44, roughness: 0.7, metalness: 0.4 });
     const armGeo = new THREE.BoxGeometry(0.09, 0.09, 1.5);
-    const headGeo = new THREE.SphereGeometry(0.34, 12, 8);
-    const headMat = new THREE.MeshStandardMaterial({ color: 0xded6c2, emissive: 0xffdf9a, emissiveIntensity: 0.35, roughness: 0.5 });
+    const headGeo = new THREE.BoxGeometry(0.46, 0.16, 0.30);
+    const headMat = new THREE.MeshStandardMaterial({ color: 0x2f3138, roughness: 0.55, metalness: 0.6 });
+    const glassGeo = new THREE.BoxGeometry(0.38, 0.18, 0.22);
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0xe8d3a4, emissive: 0x3a2c14, emissiveIntensity: 0.5, roughness: 0.6 });
     const poles = [], arms = [], heads = [];
     const wirePts = [];
     for (let t = 0.012; t < 1; t += 0.062) {
@@ -867,8 +869,11 @@ window.TUK = {};
     arms.forEach((it, i) => { o.position.set(it.x, 5.35, it.z); o.rotation.set(0, it.ry, 0); o.scale.set(1, 1, 1); o.updateMatrix(); am.setMatrixAt(i, o.matrix); });
     am.castShadow = true; world3.add(am);
     const hm = new THREE.InstancedMesh(headGeo, headMat, heads.length);
-    heads.forEach((it, i) => { o.position.set(it.x, it.y, it.z); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrix(); hm.setMatrixAt(i, o.matrix); });
-    world3.add(hm);
+    heads.forEach((it, i) => { o.position.set(it.x, it.y + 0.11, it.z); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrix(); hm.setMatrixAt(i, o.matrix); });
+    hm.castShadow = true; world3.add(hm);
+    const gm = new THREE.InstancedMesh(glassGeo, glassMat, heads.length);
+    heads.forEach((it, i) => { o.position.set(it.x, it.y - 0.06, it.z); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrix(); gm.setMatrixAt(i, o.matrix); });
+    world3.add(gm);
     // no glow sprites: in daylight they read as white balls hanging in the air
     // power wires between consecutive lamps (both sides)
     const wireMat = new THREE.LineBasicMaterial({ color: 0x2a2a30, transparent: true, opacity: 0.65 });
