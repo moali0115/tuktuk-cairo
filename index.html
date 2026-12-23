@@ -591,7 +591,7 @@ window.TUK = {};
   })();
 
   /* ---------- track spline ---------- */
-  const CFG = { roadHalf: 7.6, curbH: 0.24, walkW: 3.4, laps: 3 };
+  const CFG = { roadHalf: 9.0, curbH: 0.24, walkW: 3.4, laps: 3 };
   T.CFG = CFG;
   const pts = [
     [0, 0], [52, -4], [96, -20], [122, -58], [116, -100], [86, -126],
@@ -2068,20 +2068,31 @@ window.TUK = {};
   parkRig.finish();
   T.parkedRig = parkRig; T.parked = parked;
 
-  /* ---- moving traffic ---- */
+  /* ---- moving traffic ----
+     one lane centre each way, evenly spaced at the start, and a following rule
+     so a faster car queues behind a slower one instead of driving through it */
   const TRAF_N = 12;
+  const LANE_OFF = 3.3;
+  const MIN_GAP = 7.5;      /* metres between car centres before it stops */
+  const SAFE_GAP = 18;      /* metres where it starts easing off the throttle */
   const traffic = [];
+  const perLane = TRAF_N / 2;
+  const laneSeen = { '1': 0, '-1': 0 };
   for (let i = 0; i < TRAF_N; i++) {
+    const lane = i % 2 ? 1 : -1;
+    const n = laneSeen[lane]++;
     traffic.push({
       type: pickType(),
       color: pickColor(),
-      lane: i % 2 ? 1 : -1,
-      off: 2.1 + rnd() * 1.2,
+      lane: lane,
+      off: LANE_OFF + (rnd() - 0.5) * 0.2,
       spd: 6.5 + rnd() * 6,
-      t: rnd(),
+      cur: 0,
+      t: (n + rnd() * 0.22) / perLane,
       h: null
     });
   }
+  traffic.forEach(function (v) { v.cur = v.spd; });
   const trafRig = V.Rig(countTypes(traffic), { dynamic: true });
   T.scene.add(trafRig.group);
   for (let i = 0; i < TRAF_N; i++) {
@@ -2125,10 +2136,28 @@ window.TUK = {};
     pedBody.instanceMatrix.needsUpdate = true;
     pedHead.instanceMatrix.needsUpdate = true;
 
-    /* moving traffic */
+    /* moving traffic: follow the car ahead in the same lane, never overlap */
     for (let i = 0; i < TRAF_N; i++) {
       const v = traffic[i];
-      v.t = (v.t + (v.spd * dt) / TRACK * (v.lane > 0 ? 1 : -1) + 1) % 1;
+      let best = 1e9, lead = null;
+      for (let j = 0; j < TRAF_N; j++) {
+        if (j === i) continue;
+        const o = traffic[j];
+        if (o.lane !== v.lane) continue;
+        let d = (o.t - v.t) * v.lane;
+        d = ((d % 1) + 1) % 1;
+        if (d < best) { best = d; lead = o; }
+      }
+      const gap = best * TRACK;
+      let target = v.spd;
+      if (lead && gap < SAFE_GAP) {
+        const k = Math.max(0, Math.min(1, (gap - MIN_GAP) / (SAFE_GAP - MIN_GAP)));
+        target = Math.min(target, lead.cur * k);
+      }
+      const rate = target < v.cur ? 4.0 : 1.1;
+      v.cur += (target - v.cur) * Math.min(1, dt * rate);
+      if (v.cur < 0) v.cur = 0;
+      v.t = (v.t + (v.lane > 0 ? v.cur : -v.cur) * dt / TRACK + 1) % 1;
       const a = T.alongTrack(v.t);
       const off = v.off * v.lane;
       const x = a.p.x + a.n.x * off, z = a.p.z + a.n.z * off;
