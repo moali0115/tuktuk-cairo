@@ -24,12 +24,13 @@ scene.background = new THREE.Color(0xeceae5);
 
 scene.add(new THREE.HemisphereLight(0xffffff, 0xd7d3ca, 1.05));
 const key = new THREE.DirectionalLight(0xfff7ec, 2.45);
-key.position.set(7, 11, 9);
+key.position.set(6.2, 11.0, 5.4);
 key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048);
 const sc = key.shadow.camera;
-sc.left = -16; sc.right = 16; sc.top = 16; sc.bottom = -16; sc.near = 1; sc.far = 70;
-key.shadow.bias = -0.0006;
+sc.left = -12; sc.right = 12; sc.top = 12; sc.bottom = -12; sc.near = 1; sc.far = 60;
+key.shadow.bias = -0.0008;
+key.shadow.normalBias = 0.008;
 scene.add(key);
 const fill = new THREE.DirectionalLight(0xdde8f4, 0.75);
 fill.position.set(-9, 6, -7);
@@ -57,11 +58,15 @@ if (view === 'side') {
 }
 rig.finish();
 
-const cam = new THREE.PerspectiveCamera(view === 'side' ? 16 : 24, W / H, 0.1, 400);
+let cam;
 if (view === 'side') {
-  cam.position.set(0, 1.35, 26.5);
-  cam.lookAt(0, 0.78, 0);
+  /* a straight side elevation is orthographic: no near/far wheel offset */
+  const halfW = 10.9, halfH = halfW * H / W;
+  cam = new THREE.OrthographicCamera(-halfW, halfW, halfH, -halfH, 0.1, 200);
+  cam.position.set(0, 2.9, 30);
+  cam.lookAt(0, 0.62, 0);
 } else {
+  cam = new THREE.PerspectiveCamera(24, W / H, 0.1, 400);
   cam.position.set(11.9, 4.45, 9.4);
   cam.lookAt(0, 0.92, 0);
 }
@@ -81,7 +86,7 @@ window.LINEUP = {
   tris: renderer.info.render.triangles,
   geometries: renderer.info.memory.geometries,
   textures: renderer.info.memory.textures,
-  perType: per
+  perType: per, wheels: rig.wheelSlot, cars: TYPES.length
 };
 document.body.dataset.ready = '1';
 </script>
