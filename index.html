@@ -777,9 +777,9 @@ window.TUK = {};
   instanced(boxGeo, new THREE.MeshStandardMaterial({ color: 0xd8cdb8, roughness: 0.85 }), detail.balc, (o, it) => {
     o.position.set(it.x, it.y, it.z); o.rotation.set(0, it.ry, 0); o.scale.set(0.85, 0.2, it.w);
   });
-  instanced(boxGeo, new THREE.MeshStandardMaterial({ color: 0xcfc6b4, roughness: 0.8 }), detail.balc, (o, it) => {
-    o.position.set(it.x, it.y + 0.6, it.z);
-    o.rotation.set(0, it.ry, 0); o.scale.set(0.82, 1.0, it.w);
+  instanced(boxGeo, new THREE.MeshStandardMaterial({ color: 0xbdb29c, roughness: 0.85 }), detail.balc, (o, it) => {
+    o.position.set(it.x, it.y + 0.5, it.z);
+    o.rotation.set(0, it.ry, 0); o.scale.set(0.82, 0.8, it.w);
   });
   instanced(boxGeo, new THREE.MeshStandardMaterial({ color: 0xd8d2c6, roughness: 0.6, metalness: 0.3 }), detail.ac, (o, it) => {
     o.position.set(it.x, it.y, it.z); o.rotation.set(0, it.ry, 0); o.scale.set(0.85, 0.55, 0.42);
@@ -844,7 +844,7 @@ window.TUK = {};
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x3a3a44, roughness: 0.7, metalness: 0.4 });
     const armGeo = new THREE.BoxGeometry(0.09, 0.09, 1.5);
     const headGeo = new THREE.SphereGeometry(0.34, 12, 8);
-    const headMat = new THREE.MeshStandardMaterial({ color: 0xfff3cf, emissive: 0xffdf9a, emissiveIntensity: 1.15, roughness: 0.4 });
+    const headMat = new THREE.MeshStandardMaterial({ color: 0xded6c2, emissive: 0xffdf9a, emissiveIntensity: 0.35, roughness: 0.5 });
     const poles = [], arms = [], heads = [];
     const wirePts = [];
     for (let t = 0.012; t < 1; t += 0.062) {
