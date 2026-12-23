@@ -135,6 +135,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#12100e;font-family:'T
 #finish.show{display:flex}
 #finish .card{background:linear-gradient(#ffd85c,#f2b71f);border:calc(var(--u) * .8) solid #1e140a;border-radius:calc(var(--u) * 3);padding:calc(var(--u) * 3) calc(var(--u) * 5);text-align:center;color:#1e140a}
 #finish h2{margin:0 0 calc(var(--u) * 1);font-size:calc(var(--u) * 6)}
+#againBtn{margin-top:calc(var(--u) * 1.6);font-family:'TukDisplay',sans-serif;font-size:calc(var(--u) * 3.2);color:#fff;background:linear-gradient(#e63a2e,#b81c17);border:calc(var(--u) * .5) solid #1e140a;border-radius:calc(var(--u) * 2.2);padding:calc(var(--u) * .9) calc(var(--u) * 3);box-shadow:0 calc(var(--u) * .7) 0 #1e140a;cursor:pointer}
 #finish .big{font-family:'TukNum',serif;font-size:calc(var(--u) * 8)}
 #rotate{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;background:#0b0f14;color:#f6c63c;font-size:calc(var(--u) * 4);text-align:center;padding:calc(var(--u) * 6)}
 @media (orientation:portrait){#rotate{display:flex}}
@@ -191,7 +192,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#12100e;font-family:'T
 
 <div id="mpCount"><div id="mpCountNum">٣</div></div>
 
-<div id="finish"><div class="card"><h2>خلصت السباق</h2><div>مركزك: <span class="big" id="finishPlace">١</span></div></div></div>
+<div id="finish"><div class="card"><h2>خلصت السباق</h2><div>مركزك: <span class="big" id="finishPlace">١</span></div><button id="againBtn">سباق تاني</button></div></div>
 <div id="rotate">خلي الموبايل بالعرض ↻</div>
 <div id="load"><div>بنجهّز الشارع…</div><div class="bar"><i></i></div></div>
 
@@ -1531,6 +1532,7 @@ window.TUK = {};
       net.myPlace = Math.max(1, net.order.indexOf(net.id) + 1);
       net.lobby.forEach((p) => { if (m.p && m.p[p.id]) { p.prog = m.p[p.id]; } });
     } else if (m.k === "go") {
+      net.started = false;
       startRace(m.delay || 3200, m.laps || 3);
     }
   }
@@ -1656,7 +1658,19 @@ window.TUK = {};
   function gridT(id) { return 0.978 - (id % 2) * 0.006 - Math.floor(id / 2) * 0.012; }
   function gridOff(id) { return id % 2 === 0 ? -2.4 : 2.4; }
 
+  net.restart = function () {
+    if (!net.active) { location.reload(); return; }
+    $("finish").classList.remove("show");
+    net.started = false;
+    if (net.role === "host") {
+      const msg = { k: "go", delay: 3600, laps: net.laps };
+      net.conns.forEach((c) => { try { c.conn.send(msg); } catch (x) {} });
+    }
+    startRace(3600, net.laps);
+  };
+
   function go() {
+    $("finish").classList.remove("show");
     T.state.started = true;
     T.state.finished = false;
     hide("mp");
@@ -1723,6 +1737,8 @@ window.TUK = {};
     if (jg) jg.addEventListener("click", joinGame);
     const jc = $("mpJoinCode");
     if (jc) jc.addEventListener("keydown", (e) => { if (e.key === "Enter") joinGame(); });
+    const ab = $("againBtn");
+    if (ab) ab.addEventListener("click", () => net.restart());
     const gb = $("mpGoBtn");
     if (gb) gb.addEventListener("click", () => {
       if (net.lobby.length < 2) return;
@@ -1877,7 +1893,7 @@ window.TUK = {};
   /* ---------------- HUD ---------------- */
   const elSpeed = $("speedVal"), elLap = $("lapVal"), elPos = $("posVal"),
     elArc = $("dialArc"), elNeedle = $("needle");
-  let lastKmh = -1, lastPos = -1, lastLap = -1;
+  let lastKmh = -1, lastPos = -1, lastLap = -1, lastPosTxt = "";
   function pop(el) { if (!el) return; el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); }
   function updateHud(p) {
     const kmh = Math.round(Math.abs(p.speed) * 3.6);
@@ -1888,7 +1904,9 @@ window.TUK = {};
     }
     const lapTxt = T.toAr(Math.min(p.lap + 1, T.CFG.laps)) + "/" + T.toAr(T.CFG.laps);
     if (p.lap !== lastLap) { elLap.textContent = lapTxt; pop(elLap); lastLap = p.lap; }
-    if (p.place !== lastPos) { elPos.textContent = T.toAr(p.place) + "/" + T.toAr((T.rivals ? T.rivals.length : 3) + 1); pop(elPos); lastPos = p.place; }
+    const posTxt = T.toAr(p.place) + "/" + T.toAr((T.net && T.net.active) ? Math.max(2, (T.net.lobby ? T.net.lobby.length : 2)) : ((T.rivals ? T.rivals.length : 3) + 1));
+    if (posTxt !== lastPosTxt) { elPos.textContent = posTxt; pop(elPos); lastPosTxt = posTxt; }
+    lastPos = p.place;
     const f = T.clamp(Math.abs(p.speed) / 19.5, 0, 1);
     if (elArc) elArc.style.setProperty("--p", f.toFixed(3));
     if (window.__dbgTick === undefined || (window.__dbgTick++ % 20) === 0) {
