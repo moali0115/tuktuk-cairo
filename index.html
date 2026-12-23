@@ -1338,8 +1338,8 @@ window.TUK = {};
 /* d-net.js — 2–4 player multiplayer over WebRTC (PeerJS for signalling only).
    Each phone simulates its own tuktuk; the host relays state to everyone. */
 (function () {
-  const T = window.T;
-  if (!T) return;
+  const T = window.TUK;
+  if (!T || !T.makeTuk) return;
   const $ = (id) => document.getElementById(id);
   const PREFIX = "tkc1-";
   const COLORS = [0xd8402f, 0xf2b23a, 0x3f74c9, 0x2f8a52];
