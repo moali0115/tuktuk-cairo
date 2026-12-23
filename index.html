@@ -269,11 +269,11 @@ window.TUK = {};
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   if ("outputColorSpace" in renderer) renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.06;
+  renderer.toneMappingExposure = 0.90;
   T.renderer = renderer;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0xf3d3ae, 0.0042);
+  scene.fog = new THREE.FogExp2(0xe6cba4, 0.0048);
   const camera = new THREE.PerspectiveCamera(62, 16 / 9, 0.3, 900);
   T.scene = scene; T.camera = camera;
 
@@ -281,9 +281,9 @@ window.TUK = {};
   const SUN_DIR = new THREE.Vector3(0.52, 0.44, -0.73).normalize();
   T.SUN_DIR = SUN_DIR;
   const skyUniforms = {
-    top: { value: new THREE.Color(0x2f6ea8) },
-    mid: { value: new THREE.Color(0x9fd0ee) },
-    bot: { value: new THREE.Color(0xffd9a6) },
+    top: { value: new THREE.Color(0x1d4e80) },
+    mid: { value: new THREE.Color(0x82b6d8) },
+    bot: { value: new THREE.Color(0xf0c893) },
     sun: { value: SUN_DIR.clone() },
     sunCol: { value: new THREE.Color(0xfff2cf) }
   };
@@ -299,9 +299,9 @@ window.TUK = {};
       "  vec3 c = mix(bot, mid, smoothstep(-0.02, 0.30, h));",
       "  c = mix(c, top, smoothstep(0.22, 0.85, h));",
       "  float s = max(dot(d, normalize(sun)), 0.0);",
-      "  c += sunCol * pow(s, 120.0) * 1.35;",
-      "  c += sunCol * pow(s, 9.0) * 0.28;",
-      "  c += sunCol * pow(1.0 - abs(h), 6.0) * 0.12;",
+      "  c += sunCol * pow(s, 120.0) * 0.95;",
+      "  c += sunCol * pow(s, 9.0) * 0.16;",
+      "  c += sunCol * pow(1.0 - abs(h), 6.0) * 0.08;",
       "  gl_FragColor = vec4(c, 1.0);",
       "}"
     ].join("\n")
@@ -321,9 +321,9 @@ window.TUK = {};
   }
 
   /* ---------- lights ---------- */
-  const hemi = new THREE.HemisphereLight(0xbfdcff, 0xffc796, 0.42);
+  const hemi = new THREE.HemisphereLight(0xbfdcff, 0xffc796, 0.46);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff1d6, 2.9);
+  const sun = new THREE.DirectionalLight(0xfff1d6, 2.15);
   sun.position.set(46, 62, -54);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -334,7 +334,7 @@ window.TUK = {};
   sun.shadow.radius = 2.2;
   scene.add(sun); scene.add(sun.target);
   T.sun = sun;
-  const fill = new THREE.DirectionalLight(0x9dbeff, 0.3);
+  const fill = new THREE.DirectionalLight(0x9dbeff, 0.18);
   fill.position.set(-50, 28, 46);
   scene.add(fill);
 
@@ -621,7 +621,7 @@ window.TUK = {};
 
   const roadMat = new THREE.MeshStandardMaterial({
     map: T.texAsphalt, roughnessMap: T.texRough, roughness: 1.0,
-    envMap: T.envTex, envMapIntensity: 0.5, metalness: 0.18, color: 0xc2bdb5
+    envMap: T.envTex, envMapIntensity: 0.42, metalness: 0.14, color: 0xb4aea6
   });
   T.texAsphalt.repeat.set(1, 1);
   const road = ribbon(-CFG.roadHalf, CFG.roadHalf, 0.01, roadMat, 7);
@@ -818,7 +818,7 @@ window.TUK = {};
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x3a3a44, roughness: 0.7, metalness: 0.4 });
     const armGeo = new THREE.BoxGeometry(0.09, 0.09, 1.5);
     const headGeo = new THREE.SphereGeometry(0.34, 12, 8);
-    const headMat = new THREE.MeshStandardMaterial({ color: 0xfff3cf, emissive: 0xffdf9a, emissiveIntensity: 2.4, roughness: 0.4 });
+    const headMat = new THREE.MeshStandardMaterial({ color: 0xfff3cf, emissive: 0xffdf9a, emissiveIntensity: 1.15, roughness: 0.4 });
     const poles = [], arms = [], heads = [];
     const wirePts = [];
     for (let t = 0.012; t < 1; t += 0.062) {
@@ -844,11 +844,11 @@ window.TUK = {};
     heads.forEach((it, i) => { o.position.set(it.x, it.y, it.z); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrix(); hm.setMatrixAt(i, o.matrix); });
     world3.add(hm);
     // glow sprites
-    const glowMat = new THREE.SpriteMaterial({ map: T.texGlow, color: 0xffe6b0, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+    const glowMat = new THREE.SpriteMaterial({ map: T.texGlow, color: 0xffe6b0, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false });
     heads.forEach((it) => {
       const s = new THREE.Sprite(glowMat);
       s.position.set(it.x, it.y, it.z);
-      s.scale.set(3.4, 3.4, 1);
+      s.scale.set(2.4, 2.4, 1);
       world3.add(s);
       T.stream.push({ o: s, r: 105 });
     });
