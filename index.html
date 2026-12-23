@@ -3388,8 +3388,14 @@ window.TUK = {};
     syncPlayer(1 / 60);
 
     /* -------- loop -------- */
+    /* draw cap: render at most 60 fps. Physics already runs on its own fixed
+       1/60 accumulator below, so this changes the draw rate only. */
+    const DRAW_CAP_MS = 1000 / 60 - 1.5;
+    let lastDraw = -1e9;
     let last = performance.now();
     function frame(now) {
+      if (now - lastDraw < DRAW_CAP_MS) { requestAnimationFrame(frame); return; }
+      lastDraw = now;
       const dtRaw = (now - last) / 1000;
       last = now;
       const dt = Math.min(dtRaw, 0.05);
