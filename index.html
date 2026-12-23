@@ -51,7 +51,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#12100e;font-family:'T
 #speedVal{font-family:'TukNum',serif;font-size:calc(var(--u) * 5.8);line-height:.9;color:#1e140a;transition:transform .1s}
 #speedVal.pop{transform:scale(1.1)}
 #dial .unit{font-size:calc(var(--u) * 2.2);color:#c22f27;margin-top:calc(var(--u) * .1)}
-#steer{position:absolute;left:calc(16px + env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:calc(var(--u) * 2);pointer-events:auto}
+#steer{position:absolute;left:calc(16px + env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:row;direction:ltr;gap:calc(var(--u) * 2);pointer-events:auto}
 .rbtn{
   width:max(52px,calc(var(--u) * 12));height:max(52px,calc(var(--u) * 12));border-radius:50%;background:radial-gradient(circle at 50% 35%,#fffdf5,#f2e6c9);border:calc(var(--u) * .7) solid #1e140a;color:#1e140a;
   font-size:calc(var(--u) * 5);line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 calc(var(--u) * .9) 0 rgba(0,0,0,.35);
@@ -1232,9 +1232,9 @@ window.TUK = {};
   T.createRivals = function () {
     const world = T.world;
     const defs = [
-      { color: 0xf2b23a, t: 0.962, off: -2.9, speed: 15.8 },
-      { color: 0x3f74c9, t: 0.948, off: 2.9, speed: 16.9 },
-      { color: 0x2f8a52, t: 0.934, off: 0.2, speed: 15.1 }
+      { color: 0xf2b23a, t: 0.945, off: -2.9, speed: 15.8 },
+      { color: 0x3f74c9, t: 0.930, off: 2.9, speed: 16.9 },
+      { color: 0x2f8a52, t: 0.915, off: 0.2, speed: 15.1 }
     ];
     T.rivals = defs.map((d, i) => {
       const model = T.makeTuk(d.color, { flag: false });
@@ -1611,7 +1611,7 @@ window.TUK = {};
       const camNow = T.camera.position;
       T.rivals.forEach((r) => {
         const dcam = r.model.group.position.distanceTo(camNow);
-        r.model.group.visible = dcam > 4.2;
+        r.model.group.visible = dcam > 8.5;
         const speedNoise = 0.94 + 0.06 * Math.sin(T.state.time * 0.7 + r.phase);
         r.speed = T.damp(r.speed, r.baseSpeed * speedNoise, 1.5, dt);
         r.t = (r.t + (r.speed * dt) / T.TRACK_LEN) % 1;
@@ -1653,7 +1653,7 @@ window.TUK = {};
       const camNow = T.camera.position;
       T.rivals.forEach((r) => {
         const dcam = r.model.group.position.distanceTo(camNow);
-        r.model.group.visible = dcam > 4.2; if (r.lap + r.t > prog) place++; });
+        r.model.group.visible = dcam > 8.5; if (r.lap + r.t > prog) place++; });
       player.place = place;
 
       if (!T.state.finished && player.lap >= T.CFG.laps) {
