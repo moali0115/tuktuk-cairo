@@ -1148,13 +1148,15 @@ window.TUK = {};
         const brim = new THREE.Mesh(boxGeo, S(cap, { roughness: 0.6 }));
         brim.scale.set(0.28, 0.04, 0.18); brim.position.set(0, 0.75, -0.16); p.add(brim);
       }
+      p.userData.head = head; p.userData.torso = torso;
       return p;
     }
     const drv = person(0xe0ac82, 0x3f6fbf, 0xf4efe4);
     drv.position.set(0, 0.78, -0.42); lean.add(drv);
+    const arms = [];
     [-0.42, 0.42].forEach((x) => {
       const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.5, 6), S(0x3f6fbf, { roughness: 0.7 }));
-      arm.position.set(x, 1.02, -0.72); arm.rotation.x = -1.1; lean.add(arm);
+      arm.position.set(x, 1.02, -0.72); arm.rotation.x = -1.1; lean.add(arm); arms.push(arm);
     });
     const p1 = person(0xd9a276, 0xc94f7a, 0); p1.position.set(-0.45, 0.86, 0.62); p1.rotation.y = 0.2; lean.add(p1);
     const p2 = person(0xcaa07a, 0x2f8a52, 0); p2.position.set(0.45, 0.86, 0.72); p2.rotation.y = -0.2; lean.add(p2);
@@ -1195,7 +1197,10 @@ window.TUK = {};
       wheels.push({ pivot: w, spin: w, radius: 0.46, steer: false });
     });
 
-    return { group: g, lean: lean, wheels: wheels };
+    return {
+      group: g, lean: lean, wheels: wheels,
+      crew: { drv: drv, arms: arms, p1: p1, p2: p2, baseY: 0.78 }
+    };
   };
 
   /* ---------------- physics ---------------- */
@@ -2100,6 +2105,32 @@ window.TUK = {};
         const rot = veh.wheelRotation(i) || 0;
         w.spin.rotation.x = -rot;
         if (w.steer) w.pivot.rotation.y = veh.wheelSteering(i) || 0;
+      }
+
+      // crew: heads and arms react to steering, bumps and landing
+      const crew = player.model.crew;
+      if (crew) {
+        const tt = T.state.time;
+        const sp = Math.min(Math.abs(forwardSpeed), 22);
+        const shake = Math.sin(tt * 16.5) * 0.0055 * sp + Math.sin(tt * 9.1 + 1.7) * 0.0035 * sp;
+        const roll = player.leanRoll, st = player.steer;
+        if (crew.drv.userData.head) {
+          const h = crew.drv.userData.head;
+          h.rotation.z = -roll * 0.75 + shake;
+          h.rotation.y = -st * 0.45;
+        }
+        crew.drv.position.y = crew.baseY + Math.abs(shake) * 1.6 - (player.landImpact > 0 ? player.landImpact * 0.10 : 0);
+        crew.arms.forEach((a, i) => {
+          a.rotation.z = (i ? 1 : -1) * st * 0.30;
+          a.rotation.x = -1.1 + Math.sin(tt * 12.5 + i) * 0.02 * sp * 0.5;
+        });
+        [crew.p1, crew.p2].forEach((pp, i) => {
+          if (!pp) return;
+          const sway = roll * 1.7 + Math.sin(tt * (5.2 + i * 0.7) + i) * 0.03;
+          pp.rotation.z = T.damp(pp.rotation.z, sway, 7, dt);
+          pp.rotation.x = Math.sin(tt * (7.5 + i) + i * 2) * 0.025 + (player.landImpact > 0 ? -player.landImpact * 0.12 : 0);
+          if (pp.userData.head) pp.userData.head.rotation.z = -sway * 0.5;
+        });
       }
 
       // tyre smoke on slip / drift
