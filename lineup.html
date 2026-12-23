@@ -1,0 +1,88 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#eceae5;overflow:hidden}canvas{display:block}</style>
+</head>
+<body data-ready="0">
+<script src="game/three.min.js"></script>
+<script src="game/v-veh.js"></script>
+<script>
+const q = new URLSearchParams(location.search);
+const view = q.get('view') || '3q';
+const W = +(q.get('w') || 2560), H = +(q.get('h') || 1100);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(W, H);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+if (THREE.SRGBColorSpace && renderer.outputColorSpace !== undefined) renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xeceae5);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xd7d3ca, 1.05));
+const key = new THREE.DirectionalLight(0xfff7ec, 2.45);
+key.position.set(7, 11, 9);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+const sc = key.shadow.camera;
+sc.left = -16; sc.right = 16; sc.top = 16; sc.bottom = -16; sc.near = 1; sc.far = 70;
+key.shadow.bias = -0.0006;
+scene.add(key);
+const fill = new THREE.DirectionalLight(0xdde8f4, 0.75);
+fill.position.set(-9, 6, -7);
+scene.add(fill);
+
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(160, 160),
+  new THREE.MeshStandardMaterial({ color: 0xdedad2, roughness: 0.96, metalness: 0 }));
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+const TYPES = TukVeh.types;
+const COLOR = { sedan: 0xe9e5da, hatch: 0xa83b2f, van: 0x89a9c4, pickup: 0xd0bb75 };
+const counts = {}; TYPES.forEach(t => counts[t] = 1);
+const rig = TukVeh.Rig(counts);
+scene.add(rig.group);
+
+if (view === 'side') {
+  const gap = 5.15, x0 = -(TYPES.length - 1) * gap / 2;
+  TYPES.forEach((t, i) => rig.add(t, x0 + i * gap, 0, 0, 0, COLOR[t]));
+} else {
+  /* row laid perpendicular to the camera, so no car hides another */
+  const gap = 3.30, ux = 0.62, uz = -0.785, o = (TYPES.length - 1) * gap / 2;
+  TYPES.forEach((t, i) => rig.add(t, (i * gap - o) * ux, 0, (i * gap - o) * uz, 0, COLOR[t]));
+}
+rig.finish();
+
+const cam = new THREE.PerspectiveCamera(view === 'side' ? 16 : 24, W / H, 0.1, 400);
+if (view === 'side') {
+  cam.position.set(0, 1.35, 26.5);
+  cam.lookAt(0, 0.78, 0);
+} else {
+  cam.position.set(11.9, 4.45, 9.4);
+  cam.lookAt(0, 0.92, 0);
+}
+scene.add(cam);
+
+renderer.render(scene, cam);
+
+const per = {};
+TYPES.forEach(t => {
+  const b = TukVeh.build(t);
+  const tri = (b.paint.attributes.position.count + b.detail.attributes.position.count + b.bright.attributes.position.count) / 3;
+  per[t] = { tris: Math.round(tri), verts: b.paint.attributes.position.count + b.detail.attributes.position.count + b.bright.attributes.position.count };
+});
+window.LINEUP = {
+  view: view, w: W, h: H,
+  calls: renderer.info.render.calls,
+  tris: renderer.info.render.triangles,
+  geometries: renderer.info.memory.geometries,
+  textures: renderer.info.memory.textures,
+  perType: per
+};
+document.body.dataset.ready = '1';
+</script>
+</body></html>
