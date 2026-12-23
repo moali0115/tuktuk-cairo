@@ -778,8 +778,8 @@ window.TUK = {};
     o.position.set(it.x, it.y, it.z); o.rotation.set(0, it.ry, 0); o.scale.set(0.85, 0.2, it.w);
   });
   instanced(boxGeo, new THREE.MeshStandardMaterial({ color: 0xcfc6b4, roughness: 0.8 }), detail.balc, (o, it) => {
-    o.position.set(it.x + 0.34 * Math.cos(it.ry), it.y + 0.34, it.z - 0.34 * Math.sin(it.ry));
-    o.rotation.set(0, it.ry, 0); o.scale.set(0.14, 0.5, it.w);
+    o.position.set(it.x, it.y + 0.6, it.z);
+    o.rotation.set(0, it.ry, 0); o.scale.set(0.82, 1.0, it.w);
   });
   instanced(boxGeo, new THREE.MeshStandardMaterial({ color: 0xd8d2c6, roughness: 0.6, metalness: 0.3 }), detail.ac, (o, it) => {
     o.position.set(it.x, it.y, it.z); o.rotation.set(0, it.ry, 0); o.scale.set(0.85, 0.55, 0.42);
@@ -1265,8 +1265,8 @@ window.TUK = {};
     // headlight + glow
     const hl = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), new THREE.MeshStandardMaterial({ color: 0xfff6d8, emissive: 0xffe9a8, emissiveIntensity: 3.2, roughness: 0.3 }));
     add(hl, 0, 0.92, -1.96);
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.texGlow, color: 0xffe9b0, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
-    glow.position.set(0, 0.92, -2.06); glow.scale.set(1.9, 1.9, 1); lean.add(glow);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.texGlow, color: 0xffe9b0, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false }));
+    glow.position.set(0, 0.92, -2.06); glow.scale.set(0.95, 0.95, 1); lean.add(glow);
     // tail lights
     [-0.62, 0.62].forEach((x) => {
       add(new THREE.Mesh(boxGeo, new THREE.MeshStandardMaterial({ color: 0xff4a30, emissive: 0xff2a10, emissiveIntensity: 2.0 })), x, 0.86, 1.53, 0.26, 0.2, 0.06);
