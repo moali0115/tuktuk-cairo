@@ -736,7 +736,7 @@ window.TUK = {};
   })();
 
   /* ---------- track spline ---------- */
-  const CFG = { roadHalf: 9.0, curbH: 0.24, walkW: 3.4, laps: 3 };
+  const CFG = { roadHalf: 11.0, curbH: 0.24, walkW: 3.4, laps: 3 };
   T.CFG = CFG;
   const pts = [
     [0, 0], [52, -4], [96, -20], [122, -58], [116, -100], [86, -126],
@@ -1589,6 +1589,34 @@ window.TUK = {};
       }
     });
 
+    /* hard road boundary: a continuous wall just outside each kerb, so the
+       tuktuk can ride the kerb but can never leave the street and drive
+       between or behind the buildings. One fixed body, many cuboid colliders. */
+    T.addRoadWalls = function () {
+      if (T.roadWallDone) return;
+      T.roadWallDone = true;
+      const seg = 3.0;
+      const n = Math.max(48, Math.round(T.TRACK_LEN / seg));
+      const len = T.TRACK_LEN / n;
+      const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+      T.roadWallBody = body;
+      for (let i = 0; i < n; i++) {
+        const a = T.alongTrack(i / n);
+        const yaw = Math.atan2(a.tg.x, a.tg.z);
+        for (let s = -1; s <= 1; s += 2) {
+          const off = (T.CFG.roadHalf + 0.15) * s;
+          world.createCollider(
+            RAPIER.ColliderDesc.cuboid(0.30, 1.30, len * 0.62)
+              .setTranslation(a.p.x + a.n.x * off, 1.30, a.p.z + a.n.z * off)
+              .setRotation(quatY(yaw))
+              .setFriction(0.35).setRestitution(0.15),
+            body
+          );
+        }
+      }
+    };
+    T.addRoadWalls();
+
     /* dynamic clutter the player can hit */
     T.clutter = [];
     const clutterMat = {
@@ -1681,9 +1709,9 @@ window.TUK = {};
   T.createRivals = function () {
     const world = T.world;
     const defs = [
-      { color: 0xf2b23a, t: 0.945, off: -2.9, speed: 15.8 },
-      { color: 0x3f74c9, t: 0.930, off: 2.9, speed: 16.9 },
-      { color: 0x2f8a52, t: 0.915, off: 0.2, speed: 15.1 }
+      { color: 0xf2b23a, t: 0.945, off: -6.6, speed: 15.8 },
+      { color: 0x3f74c9, t: 0.930, off: 6.6, speed: 16.9 },
+      { color: 0x2f8a52, t: 0.915, off: 0.0, speed: 15.1 }
     ];
     T.rivals = defs.map((d, i) => {
       const model = T.makeTuk(d.color, { flag: false });
@@ -1691,7 +1719,7 @@ window.TUK = {};
       const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
       world.createCollider(RAPIER.ColliderDesc.cuboid(0.95, 0.6, 1.5).setFriction(0.6).setRestitution(0.3), body);
       return {
-        model, body, t: d.t, off: d.off, baseSpeed: d.speed, speed: d.speed,
+        model, body, t: d.t, off: d.off, offCur: d.off, baseSpeed: d.speed, speed: d.speed,
         lap: 0, prevT: d.t, color: d.color, wheelSpin: 0, lean: 0, bob: 0, phase: i * 1.7
       };
     });
@@ -2220,7 +2248,7 @@ window.TUK = {};
      one lane centre each way, evenly spaced at the start, and a following rule
      so a faster car queues behind a slower one instead of driving through it */
   const TRAF_N = 12;
-  const LANE_OFF = 3.3;
+  const LANE_OFF = 4.0;
   const MIN_GAP = 7.5;      /* metres between car centres before it stops */
   const SAFE_GAP = 18;      /* metres where it starts easing off the throttle */
   const traffic = [];
@@ -3886,7 +3914,23 @@ window.TUK = {};
         if (r.prevT > 0.9 && r.t < 0.1) r.lap++;
         r.prevT = r.t;
         const a = T.alongTrack(r.t);
-        const off = r.off + Math.sin(T.state.time * 0.9 + r.phase) * 0.5;
+        /* keep out of the moving traffic's lane: any car close along the track
+           that sits near our line pushes us to the free side, smoothly, so a
+           rival overtakes traffic instead of driving through it */
+        const maxOff = T.CFG.roadHalf - 3.9;
+        let want = r.off + Math.sin(T.state.time * 0.9 + r.phase) * 0.45;
+        const traf = T.traffic || [];
+        for (let ci = 0; ci < traf.length; ci++) {
+          const v = traf[ci];
+          const carOff = v.off * v.lane;
+          let dtt = v.t - r.t; dtt = ((dtt % 1) + 1) % 1; if (dtt > 0.5) dtt -= 1;
+          if (Math.abs(dtt) * T.TRACK_LEN > 17) continue;
+          if (Math.abs(carOff - want) > 2.1) continue;
+          want = carOff + (want >= carOff ? 2.7 : -2.7);
+        }
+        want = T.clamp(want, -maxOff, maxOff);
+        r.offCur = T.damp(r.offCur, want, 3.2, dt);
+        const off = r.offCur;
         const pos = a.p.clone().addScaledVector(a.n, off);
         const yaw = Math.atan2(-a.tg.x, -a.tg.z);
         const leanT = T.clamp((a.tg.x * Math.sin(yaw) + a.tg.z * Math.cos(yaw)) * 0, -1, 1);
@@ -3901,6 +3945,8 @@ window.TUK = {};
         r.body.setNextKinematicRotation(T.quatY(yaw));
       });
     }
+
+    T.__step = stepPhysics;   /* debug/test hook: advance one fixed physics step */
 
     /* -------- progression -------- */
     function updateProgress(dt) {
