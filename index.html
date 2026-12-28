@@ -291,7 +291,7 @@ window.TUK = {};
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   if ("outputColorSpace" in renderer) renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.90;
+  renderer.toneMappingExposure = 0.96;
   T.renderer = renderer;
 
   const scene = new THREE.Scene();
@@ -488,9 +488,9 @@ window.TUK = {};
   }
 
   /* ---------- lights ---------- */
-  const hemi = new THREE.HemisphereLight(0xbfdcff, 0xffc796, 0.46);
+  const hemi = new THREE.HemisphereLight(0xc3ddff, 0xffbf8e, 0.38);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff1d6, 2.15);
+  const sun = new THREE.DirectionalLight(0xfff0d2, 2.45);
   sun.position.copy(SUN_DIR).multiplyScalar(118);
   sun.castShadow = true;
   const PHONE = Math.min(window.innerWidth || 1280, window.innerHeight || 720) < 700;
@@ -499,74 +499,117 @@ window.TUK = {};
   sc.left = -42; sc.right = 42; sc.top = 42; sc.bottom = -42; sc.near = 1; sc.far = 190;
   sun.shadow.bias = -0.00035;
   sun.shadow.normalBias = 0.09;
-  sun.shadow.radius = 2.2;
+  sun.shadow.radius = 1.6;
   scene.add(sun); scene.add(sun.target);
   T.sun = sun;
-  const fill = new THREE.DirectionalLight(0x9dbeff, 0.18);
+  const fill = new THREE.DirectionalLight(0x9dbeff, 0.14);
   fill.position.set(-50, 28, 46);
   scene.add(fill);
 
   /* ---------- textures ---------- */
   function asphaltTex() {
-    const [c, x] = cvs(512, 512);
-    x.fillStyle = "#3c3b42"; x.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 26000; i++) {
-      const g = 32 + Math.random() * 82;
-      x.fillStyle = "rgba(" + g + "," + g + "," + (g + 6) + "," + (0.05 + Math.random() * 0.2) + ")";
-      x.fillRect(Math.random() * 512, Math.random() * 512, 1 + Math.random() * 2, 1 + Math.random() * 2);
+    const S = 1024;
+    const [c, x] = cvs(S, S);
+    x.fillStyle = "#3b3a41"; x.fillRect(0, 0, S, S);
+    /* worn patches: lighter repairs and darker oil */
+    for (let i = 0; i < 34; i++) {
+      const px = Math.random() * S, py = Math.random() * S;
+      const r = 40 + Math.random() * 150;
+      const g = x.createRadialGradient(px, py, 2, px, py, r);
+      const light = Math.random() > 0.45;
+      g.addColorStop(0, light ? "rgba(96,94,100,0.30)" : "rgba(24,23,28,0.34)");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      x.fillStyle = g; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill();
     }
-    for (let i = 0; i < 26; i++) {
-      x.fillStyle = "rgba(28,27,32," + (0.06 + Math.random() * 0.14) + ")";
-      x.beginPath();
-      x.ellipse(Math.random() * 512, Math.random() * 512, 20 + Math.random() * 70, 14 + Math.random() * 50, Math.random() * 3, 0, 7);
-      x.fill();
+    /* aggregate */
+    for (let i = 0; i < 90000; i++) {
+      const g = 30 + Math.random() * 96;
+      x.fillStyle = "rgba(" + g + "," + g + "," + (g + 7) + "," + (0.05 + Math.random() * 0.22) + ")";
+      const sz = 1 + Math.random() * 2.2;
+      x.fillRect(Math.random() * S, Math.random() * S, sz, sz);
     }
-    x.strokeStyle = "rgba(26,25,30,0.5)"; x.lineWidth = 1.6;
-    for (let i = 0; i < 14; i++) {
+    /* tar seams */
+    x.lineCap = "round";
+    for (let i = 0; i < 18; i++) {
+      x.strokeStyle = "rgba(20,19,24," + (0.35 + Math.random() * 0.3) + ")";
+      x.lineWidth = 2 + Math.random() * 3.5;
       x.beginPath();
-      let px = Math.random() * 512, py = Math.random() * 512;
+      let px = Math.random() * S, py = Math.random() * S;
       x.moveTo(px, py);
-      for (let k = 0; k < 6; k++) { px += (Math.random() - 0.5) * 60; py += (Math.random() - 0.5) * 60; x.lineTo(px, py); }
+      for (let k = 0; k < 8; k++) { px += (Math.random() - 0.5) * 130; py += (Math.random() - 0.5) * 130; x.lineTo(px, py); }
+      x.stroke();
+    }
+    /* fine cracks */
+    x.lineWidth = 1.1;
+    for (let i = 0; i < 26; i++) {
+      x.strokeStyle = "rgba(26,25,30,0.42)";
+      x.beginPath();
+      let px = Math.random() * S, py = Math.random() * S;
+      x.moveTo(px, py);
+      for (let k = 0; k < 5; k++) { px += (Math.random() - 0.5) * 70; py += (Math.random() - 0.5) * 70; x.lineTo(px, py); }
       x.stroke();
     }
     return mkTex(c, 1, 1);
   }
   function asphaltRough() {
-    const [c, x] = cvs(512, 512);
-    x.fillStyle = "#b9b9b9"; x.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 9000; i++) {
-      const g = 130 + Math.random() * 110;
+    const S = 1024;
+    const [c, x] = cvs(S, S);
+    x.fillStyle = "#b6b6b6"; x.fillRect(0, 0, S, S);
+    for (let i = 0; i < 22000; i++) {
+      const g = 128 + Math.random() * 118;
       x.fillStyle = "rgb(" + g + "," + g + "," + g + ")";
-      x.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+      x.fillRect(Math.random() * S, Math.random() * S, 2.4, 2.4);
     }
-    for (let i = 0; i < 16; i++) {
-      const px = Math.random() * 512, py = Math.random() * 512, r = 30 + Math.random() * 80;
+    for (let i = 0; i < 26; i++) {
+      const px = Math.random() * S, py = Math.random() * S, r = 60 + Math.random() * 150;
       const g = x.createRadialGradient(px, py, 2, px, py, r);
-      g.addColorStop(0, "rgba(18,18,18,0.95)");
-      g.addColorStop(1, "rgba(18,18,18,0)");
+      g.addColorStop(0, "rgba(16,16,16,0.95)");
+      g.addColorStop(1, "rgba(16,16,16,0)");
       x.fillStyle = g; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill();
     }
-    const t = mkTex(c, 1, 1, false);
-    return t;
+    return mkTex(c, 1, 1, false);
   }
   function stripeTex(a, b) {
-    const [c, x] = cvs(64, 64);
-    x.fillStyle = a; x.fillRect(0, 0, 64, 64);
-    x.fillStyle = b; x.fillRect(0, 0, 32, 64);
-    for (let i = 0; i < 500; i++) {
-      x.fillStyle = "rgba(0,0,0," + Math.random() * 0.06 + ")";
-      x.fillRect(Math.random() * 64, Math.random() * 64, 3, 2);
+    const [c, x] = cvs(128, 128);
+    x.fillStyle = a; x.fillRect(0, 0, 128, 128);
+    x.fillStyle = b; x.fillRect(0, 0, 64, 128);
+    for (let i = 0; i < 2200; i++) {
+      x.fillStyle = "rgba(0,0,0," + Math.random() * 0.07 + ")";
+      x.fillRect(Math.random() * 128, Math.random() * 128, 4, 3);
+    }
+    for (let i = 0; i < 8; i++) {
+      x.fillStyle = "rgba(60,52,40," + (0.05 + Math.random() * 0.08) + ")";
+      x.fillRect(Math.random() * 128, Math.random() * 128, 20 + Math.random() * 40, 10 + Math.random() * 20);
     }
     return mkTex(c, 1, 1);
   }
   function sidewalkTex() {
-    const [c, x] = cvs(256, 256);
-    x.fillStyle = "#c3b69b"; x.fillRect(0, 0, 256, 256);
+    const S = 512, TILE = 128;
+    const [c, x] = cvs(S, S);
+    x.fillStyle = "#c3b69b"; x.fillRect(0, 0, S, S);
     for (let r = 0; r < 4; r++) for (let q = 0; q < 4; q++) {
-      x.fillStyle = "rgba(255,255,255," + (0.02 + Math.random() * 0.07) + ")";
-      x.fillRect(q * 64 + 2, r * 64 + 2, 60, 60);
-      x.strokeStyle = "rgba(120,108,90,0.55)"; x.lineWidth = 2;
-      x.strokeRect(q * 64 + 1, r * 64 + 1, 62, 62);
+      const v = Math.random();
+      x.fillStyle = "rgba(255,252,244," + (0.02 + v * 0.10) + ")";
+      x.fillRect(q * TILE + 3, r * TILE + 3, TILE - 6, TILE - 6);
+      if (v > 0.72) {                       /* a chipped / darker tile */
+        x.fillStyle = "rgba(96,86,70,0.16)";
+        x.fillRect(q * TILE + 3, r * TILE + 3, TILE - 6, TILE - 6);
+      }
+      x.strokeStyle = "rgba(112,100,82,0.62)"; x.lineWidth = 3;
+      x.strokeRect(q * TILE + 1.5, r * TILE + 1.5, TILE - 3, TILE - 3);
+    }
+    /* grit and grime along the joints */
+    for (let i = 0; i < 14000; i++) {
+      const g = 120 + Math.random() * 90;
+      x.fillStyle = "rgba(" + g + "," + (g - 8) + "," + (g - 26) + "," + (0.05 + Math.random() * 0.14) + ")";
+      x.fillRect(Math.random() * S, Math.random() * S, 1.6, 1.6);
+    }
+    for (let i = 0; i < 10; i++) {
+      const px = Math.random() * S, py = Math.random() * S, r = 30 + Math.random() * 80;
+      const g = x.createRadialGradient(px, py, 2, px, py, r);
+      g.addColorStop(0, "rgba(70,60,44,0.20)");
+      g.addColorStop(1, "rgba(70,60,44,0)");
+      x.fillStyle = g; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill();
     }
     return mkTex(c, 1, 1);
   }
