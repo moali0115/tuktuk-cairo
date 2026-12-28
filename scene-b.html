@@ -19,6 +19,8 @@ html,body{margin:0;height:100%;background:#8fbde3;overflow:hidden;font-family:sy
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from './lib/GLTFLoader.js';
+import { RGBELoader } from './lib/RGBELoader.js';
+import { clone as cloneSkinned } from './lib/SkeletonUtils.js';
 
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -28,31 +30,24 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.95;
+renderer.toneMappingExposure = 0.92;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0xd9c3a2, 0.0028);
+scene.fog = new THREE.FogExp2(0xdcc9ab, 0.0022);
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.25, 900);
 
-/* ---------- sky + environment ---------- */
-const skyMat = new THREE.ShaderMaterial({
-  side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: { top: { value: new THREE.Color(0x2f6da8) }, mid: { value: new THREE.Color(0x9cc4e6) }, bot: { value: new THREE.Color(0xe8d6b8) } },
-  vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-  fragmentShader: 'uniform vec3 top; uniform vec3 mid; uniform vec3 bot; varying vec3 vP; void main(){ vec3 d = normalize(vP); float h = clamp(d.y,-1.0,1.0); vec3 c = mix(bot, mid, smoothstep(-0.04,0.32,h)); c = mix(c, top, smoothstep(0.24,0.95,h)); gl_FragColor = vec4(c,1.0); }'
-});
-const skyMesh = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 20), skyMat);
-scene.add(skyMesh);
-
+/* ---------- sky + environment (real HDR panorama, Poly Haven CC0) ---------- */
 const pmrem = new THREE.PMREMGenerator(renderer);
-const envScene = new THREE.Scene();
-envScene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 24, 16), skyMat.clone()));
-const envRT = pmrem.fromScene(envScene, 0.04);
-scene.environment = envRT.texture;
+pmrem.compileEquirectangularShader();
+const hdrTex = await new RGBELoader().loadAsync('./tex/sky_2k.hdr');
+hdrTex.mapping = THREE.EquirectangularReflectionMapping;
+scene.background = hdrTex;
+scene.backgroundIntensity = 1.0;
+scene.environment = pmrem.fromEquirectangular(hdrTex).texture;
 
 /* ---------- lighting ---------- */
-scene.add(new THREE.HemisphereLight(0xbcd6f2, 0xdcb98a, 0.42));
-const sun = new THREE.DirectionalLight(0xfff1d6, 2.15);
+scene.add(new THREE.HemisphereLight(0xcfe0f5, 0xe2c49a, 0.42));
+const sun = new THREE.DirectionalLight(0xfff0d4, 2.3);
 sun.position.set(58, 74, 46);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -82,7 +77,7 @@ function mat(id, rx, ry, extra) {
 }
 
 /* ---------- street: asphalt + kerbs + paving ---------- */
-const roadMat = mat('Asphalt033', 5, 62, { roughness: 1, metalness: 0 });
+const roadMat = mat('Asphalt033', 5, 62, { roughness: 1, metalness: 0, color: 0x6f6f6f });
 const road = new THREE.Mesh(new THREE.PlaneGeometry(22, 260), roadMat);
 road.rotation.x = -Math.PI / 2; road.receiveShadow = true; scene.add(road);
 
@@ -206,6 +201,101 @@ function makeCar(color, forwardZ) {
     tl2.position.set(-2.17, 0.66, wz); g.add(tl2);
   }
   if (forwardZ) g.rotation.y = Math.PI / 2;
+  return g;
+}
+
+/* ---------- our own tuk-tuk with PBR materials + skins ---------- */
+const TUK_SKINS = [
+  { id: 'cairo',  body: 0x1f8a4c, accent: 0xd8282a, roof: 0x14161a, text: 'توك توك القاهرة', bg: '#1f8a4c', fg: '#ffe9a8' },
+  { id: 'nile',   body: 0x1a5fa8, accent: 0xf0c419, roof: 0x101318, text: 'ابن النيل',        bg: '#1a5fa8', fg: '#ffffff' },
+  { id: 'red',    body: 0xb32226, accent: 0xf2c14e, roof: 0x17110f, text: 'الصقر الأحمر',    bg: '#b32226', fg: '#ffe9a8' },
+  { id: 'turq',   body: 0x12a3a3, accent: 0xffffff, roof: 0x12161a, text: 'الأسطى عبده',     bg: '#12a3a3', fg: '#ffffff' }
+];
+function tukDecal(skin) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = skin.bg; g.fillRect(0, 0, 512, 256);
+  g.fillStyle = skin.accent; g.fillRect(0, 196, 512, 60);
+  g.fillStyle = skin.fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = 'bold 66px SignAr, sans-serif';
+  g.fillText(skin.text, 256, 96);
+  g.strokeStyle = skin.fg; g.lineWidth = 6; g.strokeRect(14, 14, 484, 168);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+function makeTuktuk(skin) {
+  const g = new THREE.Group();
+  const paint = new THREE.MeshPhysicalMaterial({ color: skin.body, metalness: 0.55, roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.2, envMapIntensity: 1.2 });
+  const accent = new THREE.MeshPhysicalMaterial({ color: skin.accent, metalness: 0.5, roughness: 0.35, clearcoat: 0.6 });
+  const chrome = new THREE.MeshStandardMaterial({ color: 0xc9ced4, metalness: 1.0, roughness: 0.18, envMapIntensity: 1.4 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x191b1e, roughness: 0.85 });
+  const canvasMat = new THREE.MeshStandardMaterial({ color: skin.roof, roughness: 0.92 });
+  const glass = M.glass;
+  const decal = new THREE.MeshStandardMaterial({ map: tukDecal(skin), roughness: 0.45, metalness: 0.1 });
+
+  /* chassis */
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.16, 2.45), dark);
+  chassis.position.set(0, 0.34, 0); chassis.castShadow = true; g.add(chassis);
+
+  /* rear passenger cabin */
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(1.32, 1.34, 1.58), paint);
+  cab.position.set(0, 1.09, -0.42); cab.castShadow = true; cab.receiveShadow = true; g.add(cab);
+  for (const sx of [-1, 1]) {
+    const d = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 0.46), decal);
+    d.position.set(sx * 0.665, 0.72, -0.42);
+    d.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2;
+    g.add(d);
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(1.30, 0.42), glass);
+    win.position.set(sx * 0.666, 1.50, -0.42);
+    win.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2;
+    g.add(win);
+  }
+  /* rear opening (dark) + bench */
+  const rear = new THREE.Mesh(new THREE.BoxGeometry(1.18, 1.10, 0.06), dark);
+  rear.position.set(0, 1.00, -1.19); g.add(rear);
+  const bench = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.16, 0.42), accent);
+  bench.position.set(0, 0.62, -0.74); g.add(bench);
+
+  /* front nose + cowl */
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(1.10, 0.66, 0.98), paint);
+  nose.position.set(0, 0.68, 0.64); nose.castShadow = true; g.add(nose);
+  const cowl = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.34, 0.5), accent);
+  cowl.position.set(0, 0.92, 0.72); g.add(cowl);
+  /* windscreen */
+  const ws = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.62, 0.05), glass);
+  ws.position.set(0, 1.40, 0.56); ws.rotation.x = -0.22; g.add(ws);
+  /* canopy roof */
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.10, 2.36), canvasMat);
+  roof.position.set(0, 1.79, -0.18); roof.castShadow = true; g.add(roof);
+  for (const pz of [0.86, -1.18]) for (const px of [-0.62, 0.62]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.62, 8), chrome);
+    post.position.set(px, 1.45, pz); g.add(post);
+  }
+  /* headlight + indicators */
+  const lampM = new THREE.MeshStandardMaterial({ color: 0xfff6dc, emissive: 0xfff0c0, emissiveIntensity: 1.4, roughness: 0.15 });
+  const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 16), lampM);
+  hl.rotation.x = Math.PI / 2; hl.position.set(0, 0.78, 1.11); g.add(hl);
+  /* handlebars */
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.62, 8), chrome);
+  bar.rotation.z = Math.PI / 2; bar.position.set(0, 1.02, 0.42); g.add(bar);
+  /* mudguards */
+  const fg = new THREE.Mesh(new THREE.TorusGeometry(0.30, 0.05, 8, 16, Math.PI), paint);
+  fg.rotation.y = Math.PI / 2; fg.rotation.z = Math.PI; fg.position.set(0, 0.34, 1.00); g.add(fg);
+  /* wheels: one front, two rear */
+  const rubber = new THREE.MeshStandardMaterial({ color: 0x121316, roughness: 0.95 });
+  const rim = new THREE.MeshStandardMaterial({ color: 0xb9bdc2, metalness: 0.9, roughness: 0.3 });
+  function wheel(x, z, r) {
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.16, 20), rubber);
+    t.rotation.z = Math.PI / 2; t.position.set(x, r, z); t.castShadow = true; g.add(t);
+    const rr = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.55, r * 0.55, 0.18, 14), rim);
+    rr.rotation.z = Math.PI / 2; rr.position.set(x, r, z); g.add(rr);
+  }
+  wheel(0, 1.00, 0.28);
+  wheel(-0.56, -0.78, 0.29);
+  wheel(0.56, -0.78, 0.29);
+  /* exhaust */
+  const ex = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.5, 8), chrome);
+  ex.rotation.x = Math.PI / 2; ex.position.set(0.34, 0.34, -1.2); g.add(ex);
   return g;
 }
 
@@ -374,6 +464,89 @@ async function build() {
   moving.position.set(-4.6, 0, 2);
   scene.add(moving);
 
+  /* ---------- realistic rigged people (Mixamo character, downloaded from the user's Adobe account) ---------- */
+  const personGltf = await new Promise((res, rej) => loader.load('./models/b/people/person.glb', res, undefined, rej));
+  const clip = personGltf.animations[0];
+  const people = [];
+  function addPerson(x, z, ry, scale, t0) {
+    const p = cloneSkinned(personGltf.scene);
+    const bb0 = bbox(p);
+    const h0 = bb0.max.y - bb0.min.y;
+    const k = (1.72 * scale) / Math.max(h0, 0.01);
+    p.scale.setScalar(k);
+    const bb1 = bbox(p);
+    p.position.set(x, -bb1.min.y, z);
+    p.rotation.y = ry;
+    p.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; n.frustumCulled = false; } });
+    scene.add(p);
+    const mx = new THREE.AnimationMixer(p);
+    const act = mx.clipAction(clip);
+    act.play(); act.time = t0;
+    people.push(mx);
+    return p;
+  }
+  addPerson(-12.6, 6, 0.4, 1.0, 0.3);
+  addPerson(-12.2, -9, -0.7, 0.95, 1.4);
+  addPerson(12.5, -4, 2.6, 1.0, 2.2);
+  addPerson(12.9, 14, 3.5, 1.05, 0.9);
+  addPerson(-12.9, -34, 0.9, 0.98, 1.9);
+  addPerson(12.4, -46, 2.2, 1.0, 0.2);
+
+  /* ---------- street cats and dogs (our own low-poly models) ---------- */
+  function makeCat(col) {
+    const g = new THREE.Group();
+    const fur = new THREE.MeshStandardMaterial({ color: col, roughness: 0.85 });
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.26, 6, 10), fur);
+    body.rotation.z = Math.PI / 2; body.position.set(0, 0.20, 0); g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 10), fur);
+    head.position.set(0.24, 0.27, 0); g.add(head);
+    for (const s2 of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.09, 6), fur);
+      ear.position.set(0.25, 0.35, s2 * 0.055); g.add(ear);
+      for (const zz of [-0.05, 0.05]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.022, 0.19, 6), fur);
+        leg.position.set(zz > 0 ? 0.14 : -0.16, 0.095, zz); g.add(leg);
+      }
+    }
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.014, 0.34, 6), fur);
+    tail.position.set(-0.26, 0.32, 0); tail.rotation.z = -0.9; g.add(tail);
+    g.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
+    return g;
+  }
+  function makeDog(col) {
+    const g = new THREE.Group();
+    const fur = new THREE.MeshStandardMaterial({ color: col, roughness: 0.88 });
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.40, 6, 10), fur);
+    body.rotation.z = Math.PI / 2; body.position.set(0, 0.32, 0); g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), fur);
+    head.position.set(0.36, 0.42, 0); g.add(head);
+    const snout = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.10, 4, 8), fur);
+    snout.rotation.z = Math.PI / 2; snout.position.set(0.49, 0.38, 0); g.add(snout);
+    for (const s2 of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.12, 6), fur);
+      ear.position.set(0.35, 0.53, s2 * 0.085); ear.rotation.z = -0.3; g.add(ear);
+      for (const zz of [-0.08, 0.08]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.03, 0.30, 6), fur);
+        leg.position.set(zz > 0 ? 0.22 : -0.24, 0.15, zz); g.add(leg);
+      }
+    }
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.018, 0.30, 6), fur);
+    tail.position.set(-0.38, 0.44, 0); tail.rotation.z = -0.7; g.add(tail);
+    g.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
+    return g;
+  }
+  const cat1 = makeCat(0xb98b52); cat1.position.set(-12.2, 0.02, 15.5); cat1.rotation.y = 1.9; cat1.scale.setScalar(1.35); scene.add(cat1);
+  const cat2 = makeCat(0x2b2b2b); cat2.position.set(12.2, 0.02, -18); cat2.rotation.y = -2.0; scene.add(cat2);
+  const cat3 = makeCat(0xd9cbb2); cat3.position.set(-12.7, 0.02, -26); cat3.rotation.y = 0.6; scene.add(cat3);
+  const dog1 = makeDog(0x8a6a44); dog1.position.set(12.1, 0.02, 17.0); dog1.rotation.y = -1.6; dog1.scale.setScalar(1.25); scene.add(dog1);
+  const dog2 = makeDog(0x6b4a2e); dog2.position.set(-11.4, 0.02, -52); dog2.rotation.y = 2.4; scene.add(dog2);
+
+  /* tuk-tuks with skins */
+  const t1 = makeTuktuk(TUK_SKINS[0]); t1.position.set(-6.0, 0, 5.5); t1.rotation.y = 0; scene.add(t1);
+  const t2 = makeTuktuk(TUK_SKINS[1]); t2.position.set(8.6, 0, -14); t2.rotation.y = Math.PI; scene.add(t2);
+  const t3 = makeTuktuk(TUK_SKINS[2]); t3.position.set(-8.4, 0, -40); t3.rotation.y = 0; scene.add(t3);
+  const t4 = makeTuktuk(TUK_SKINS[3]); t4.position.set(7.8, 0, -62); t4.rotation.y = Math.PI; scene.add(t4);
+
   /* overhead cables */
   const wireMat = new THREE.LineBasicMaterial({ color: 0x1c1a18, transparent: true, opacity: 0.75 });
   for (let i = 0; i < 7; i++) {
@@ -394,6 +567,7 @@ async function build() {
   camera.position.set(0.8, 3.8, 21);
   camera.lookAt(0, 2.6, -18);
 
+  window.__people = people;
   renderer.render(scene, camera);
   window.__stats = {
     calls: renderer.info.render.calls,
@@ -411,7 +585,13 @@ addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });
-function tick() { requestAnimationFrame(tick); renderer.render(scene, camera); }
+const clock = new THREE.Clock();
+function tick() {
+  requestAnimationFrame(tick);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (window.__people) window.__people.forEach((m) => m.update(dt));
+  renderer.render(scene, camera);
+}
 tick();
 </script>
 </body>
