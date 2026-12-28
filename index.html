@@ -58,7 +58,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#12100e;font-family:'T
   transition:transform .07s,box-shadow .07s;pointer-events:auto
 }
 .rbtn.on{transform:translateY(calc(var(--u) * .7));box-shadow:0 calc(var(--u) * .2) 0 rgba(0,0,0,.35);background:#ffe9a8}
-#right{position:absolute;right:calc(12px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:row;direction:ltr;align-items:flex-end;gap:max(10px,calc(var(--u) * 1.6));pointer-events:auto}
+#right{position:absolute;right:calc(12px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:flex-end;gap:max(14px,calc(var(--u) * 2.2));pointer-events:auto}
 #btnGas{
   width:max(98px,calc(var(--u) * 25));height:max(98px,calc(var(--u) * 25));border-radius:50%;
   background:radial-gradient(circle at 50% 30%,#ff6a55 0%,#d0281f 55%,#9c1712 100%);color:#fff;border:calc(var(--u) * .9) solid #1e140a;
@@ -67,7 +67,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#12100e;font-family:'T
   transition:transform .07s,box-shadow .07s;pointer-events:auto
 }
 #btnBrake{
-  width:max(82px,calc(var(--u) * 20.5));height:max(82px,calc(var(--u) * 20.5));border-radius:50%;margin-bottom:calc(var(--u) * 2.4);
+  width:max(78px,calc(var(--u) * 19.5));height:max(78px,calc(var(--u) * 19.5));border-radius:50%;
   background:radial-gradient(circle at 50% 30%,#ffe9a8 0%,#f6c63c 55%,#dd9c17 100%);color:#1e140a;border:calc(var(--u) * .9) solid #1e140a;
   font-size:max(14px,calc(var(--u) * 3.4));display:flex;align-items:center;justify-content:center;
   box-shadow:0 calc(var(--u) * 1.2) 0 #1e140a, 0 calc(var(--u) * 1.6) calc(var(--u) * 1.4) rgba(0,0,0,.3), inset 0 calc(var(--u) * .7) 0 rgba(255,255,255,.45);
