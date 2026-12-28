@@ -35,8 +35,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#12100e;font-family:'T
 #pPos{right:calc(14px + env(safe-area-inset-right))}
 #pLap{left:calc(14px + env(safe-area-inset-left))}
 #dial{
-  position:absolute;left:calc(33% + env(safe-area-inset-left) * .6);transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));
-  width:calc(var(--u) * 17);height:calc(var(--u) * 17);border-radius:50%;background:radial-gradient(circle at 50% 38%,#fffdf5,#f6ecd4);
+  position:absolute;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);
+  width:max(74px,calc(var(--u) * 13));height:max(74px,calc(var(--u) * 13));border-radius:50%;background:radial-gradient(circle at 50% 38%,#fffdf5,#f6ecd4);
   border:calc(var(--u) * .6) solid #1e140a;display:flex;flex-direction:column;align-items:center;justify-content:center;
   box-shadow:0 calc(var(--u) * 1) 0 rgba(0,0,0,.32), inset 0 calc(var(--u) * .5) 0 rgba(255,255,255,.8)
 }
@@ -45,12 +45,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#12100e;font-family:'T
   -webkit-mask:radial-gradient(closest-side,transparent 79%,#000 81%);mask:radial-gradient(closest-side,transparent 79%,#000 81%);
   transition:--p .12s linear
 }
-#needle{position:absolute;left:50%;bottom:50%;width:calc(var(--u) * .5);height:calc(var(--u) * 8.2);background:#1e140a;border-radius:calc(var(--u) * .4);transform-origin:50% 100%;
-  transform:translateX(-50%) rotate(-135deg);opacity:.9;z-index:0}
+#needle{position:absolute;left:50%;bottom:50%;width:calc(var(--u) * .42);height:calc(var(--u) * 4.2);background:#c22f27;border-radius:calc(var(--u) * .4);transform-origin:50% 100%;
+  transform:translateX(-50%) rotate(-135deg);opacity:.85;z-index:0}
 #speedVal,#dial .unit{position:relative;z-index:2}
-#speedVal{font-family:'TukNum',serif;font-size:calc(var(--u) * 5.8);line-height:.9;color:#1e140a;transition:transform .1s}
+#speedVal{font-family:'TukNum',serif;font-size:calc(var(--u) * 4.7);line-height:.9;color:#1e140a;transition:transform .1s}
 #speedVal.pop{transform:scale(1.1)}
-#dial .unit{font-size:calc(var(--u) * 2.2);color:#c22f27;margin-top:calc(var(--u) * .1)}
+#dial .unit{font-size:calc(var(--u) * 1.9);color:#c22f27;margin-top:calc(var(--u) * .1)}
 #steer{position:absolute;left:calc(16px + env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:row;direction:ltr;gap:max(10px,calc(var(--u) * 2.6));pointer-events:auto}
 .rbtn{
   width:max(80px,calc(var(--u) * 20.5));height:max(80px,calc(var(--u) * 20.5));border-radius:50%;background:radial-gradient(circle at 50% 35%,#fffdf5,#f2e6c9);border:calc(var(--u) * .8) solid #1e140a;color:#1e140a;
@@ -58,17 +58,23 @@ html,body{margin:0;height:100%;overflow:hidden;background:#12100e;font-family:'T
   transition:transform .07s,box-shadow .07s;pointer-events:auto
 }
 .rbtn.on{transform:translateY(calc(var(--u) * .7));box-shadow:0 calc(var(--u) * .2) 0 rgba(0,0,0,.35);background:#ffe9a8}
-#right{position:absolute;right:calc(16px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:calc(var(--u) * 1.4);pointer-events:auto}
+#right{position:absolute;right:calc(12px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:row;direction:ltr;align-items:flex-end;gap:max(10px,calc(var(--u) * 1.6));pointer-events:auto}
 #btnGas{
-  width:max(58px,calc(var(--u) * 14));height:max(58px,calc(var(--u) * 14));border-radius:50%;background:radial-gradient(circle at 50% 32%,#ff5a48,#c2211c);color:#fff;border:calc(var(--u) * .7) solid #1e140a;
-  font-size:calc(var(--u) * 3.6);display:flex;align-items:center;justify-content:center;box-shadow:0 calc(var(--u) * .9) 0 rgba(0,0,0,.35), inset 0 calc(var(--u) * .5) 0 rgba(255,255,255,.3);pointer-events:auto
+  width:max(98px,calc(var(--u) * 25));height:max(98px,calc(var(--u) * 25));border-radius:50%;
+  background:radial-gradient(circle at 50% 30%,#ff6a55 0%,#d0281f 55%,#9c1712 100%);color:#fff;border:calc(var(--u) * .9) solid #1e140a;
+  font-size:max(15px,calc(var(--u) * 3.9));display:flex;align-items:center;justify-content:center;letter-spacing:calc(var(--u) * .1);
+  box-shadow:0 calc(var(--u) * 1.2) 0 #1e140a, 0 calc(var(--u) * 1.6) calc(var(--u) * 1.4) rgba(0,0,0,.35), inset 0 calc(var(--u) * .7) 0 rgba(255,255,255,.34);
+  transition:transform .07s,box-shadow .07s;pointer-events:auto
 }
 #btnBrake{
-  background:linear-gradient(#ffd85c,#f2b71f);color:#1e140a;border:calc(var(--u) * .5) solid #1e140a;border-radius:calc(var(--u) * 2);font-size:calc(var(--u) * 2.8);padding:calc(var(--u) * .7) calc(var(--u) * 2);pointer-events:auto;
-  box-shadow:0 calc(var(--u) * .6) 0 rgba(0,0,0,.3)
+  width:max(82px,calc(var(--u) * 20.5));height:max(82px,calc(var(--u) * 20.5));border-radius:50%;margin-bottom:calc(var(--u) * 2.4);
+  background:radial-gradient(circle at 50% 30%,#ffe9a8 0%,#f6c63c 55%,#dd9c17 100%);color:#1e140a;border:calc(var(--u) * .9) solid #1e140a;
+  font-size:max(14px,calc(var(--u) * 3.4));display:flex;align-items:center;justify-content:center;
+  box-shadow:0 calc(var(--u) * 1.2) 0 #1e140a, 0 calc(var(--u) * 1.6) calc(var(--u) * 1.4) rgba(0,0,0,.3), inset 0 calc(var(--u) * .7) 0 rgba(255,255,255,.45);
+  transition:transform .07s,box-shadow .07s;pointer-events:auto
 }
-#btnGas.on{background:radial-gradient(circle at 50% 32%,#ff7a60,#a81a16);transform:translateY(calc(var(--u) * .6));box-shadow:0 calc(var(--u) * .25) 0 rgba(0,0,0,.35)}
-#btnBrake.on{background:linear-gradient(#ffe9a8,#e8a713);transform:translateY(calc(var(--u) * .4));box-shadow:0 calc(var(--u) * .2) 0 rgba(0,0,0,.3)}
+#btnGas.on{background:radial-gradient(circle at 50% 34%,#ff8a70 0%,#b81c17 60%,#7d100c 100%);transform:translateY(calc(var(--u) * .9)) scale(.965);box-shadow:0 calc(var(--u) * .3) 0 #1e140a, inset 0 calc(var(--u) * .5) 0 rgba(255,255,255,.25)}
+#btnBrake.on{background:radial-gradient(circle at 50% 34%,#fff4c8 0%,#e8a713 60%,#c48a08 100%);transform:translateY(calc(var(--u) * .9)) scale(.955);box-shadow:0 calc(var(--u) * .3) 0 #1e140a, inset 0 calc(var(--u) * .5) 0 rgba(255,255,255,.4)}
 
 #mpBtn{
   font-family:'TukDisplay',sans-serif;font-size:calc(var(--u) * 3.6);color:#1e140a;background:linear-gradient(#ffd85c,#f2b71f);
@@ -140,6 +146,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#12100e;font-family:'T
 #againBtn{margin-top:calc(var(--u) * 1.6);font-family:'TukDisplay',sans-serif;font-size:calc(var(--u) * 3.2);color:#fff;background:linear-gradient(#e63a2e,#b81c17);border:calc(var(--u) * .5) solid #1e140a;border-radius:calc(var(--u) * 2.2);padding:calc(var(--u) * .9) calc(var(--u) * 3);box-shadow:0 calc(var(--u) * .7) 0 #1e140a;cursor:pointer}
 #finish .big{font-family:'TukNum',serif;font-size:calc(var(--u) * 8)}
 #rotate{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;background:#0b0f14;color:#f6c63c;font-size:calc(var(--u) * 4);text-align:center;padding:calc(var(--u) * 6)}
+/* on a phone the dial is small: the needle would cross the digits, so the rim arc alone shows speed */
+@media (max-height:520px){#needle{display:none}#speedVal{font-size:calc(var(--u) * 5.2)}}
 @media (orientation:portrait){#rotate{display:flex}}
 </style>
 </head>
